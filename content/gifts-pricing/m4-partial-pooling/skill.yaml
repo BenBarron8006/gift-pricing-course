@@ -1,0 +1,7 @@
+id: m4-partial-pooling
+title: "4.2 Partial pooling: borrowing strength across backdrops"
+est_minutes: 90
+kind: concept
+prereqs: [m4-bayes-updating]
+sources:
+  - {label: "Statistical Rethinking lectures 12–13", url: "https://github.com/rmcelreath/stat_rethinking_2025"}

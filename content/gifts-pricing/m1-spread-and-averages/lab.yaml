@@ -1,0 +1,42 @@
+title: Watch the √n rule happen
+intro: |
+  Resample a collection's real log-prices to see how the spread of an *average* shrinks with the number of sales.
+predict: "For averages of n = 4, 16, 64 and 256 sales, how will the spread of the average change each time n quadruples?"
+starter: |
+  y = np.log(sales.loc[sales.collection == "Velvet Rose", "price_gram"]).to_numpy()
+  sigma = y.std()
+  rng = np.random.default_rng(0)
+
+  ns = [4, 16, 64, 256]
+  observed_sd = []
+  for n in ns:
+      # TODO: draw 2000 samples of size n (with replacement) from y,
+      #       take the mean of each, and record the sd of those 2000 means
+      means = None
+      observed_sd.append(None)
+
+  predicted_sd = [sigma / np.sqrt(n) for n in ns]
+  for n, o, p in zip(ns, observed_sd, predicted_sd):
+      print(f"n={n:4d}  observed sd of mean={o}  sigma/sqrt(n)={p:.4f}")
+check: |
+  _ok = all(o is not None for o in observed_sd)
+  check(_ok, "observed_sd filled for all four n")
+  check(_ok and all(abs(o / p - 1) < 0.1 for o, p in zip(observed_sd, predicted_sd)), "each observed sd is within 10% of sigma/sqrt(n)")
+  check(_ok and all(1.6 < observed_sd[i] / observed_sd[i + 1] < 2.4 for i in range(3)), "quadrupling n roughly halves the spread")
+solution: |
+  y = np.log(sales.loc[sales.collection == "Velvet Rose", "price_gram"]).to_numpy()
+  sigma = y.std()
+  rng = np.random.default_rng(0)
+  ns = [4, 16, 64, 256]
+  observed_sd = []
+  for n in ns:
+      means = rng.choice(y, size=(2000, n), replace=True).mean(axis=1)
+      observed_sd.append(means.std())
+  predicted_sd = [sigma / np.sqrt(n) for n in ns]
+  for n, o, p in zip(ns, observed_sd, predicted_sd):
+      print(f"n={n:4d}  observed sd of mean={o:.4f}  sigma/sqrt(n)={p:.4f}")
+  plt.hist(rng.choice(y, size=(2000, 4)).mean(axis=1), bins=50, alpha=.6, label="n=4")
+  plt.hist(rng.choice(y, size=(2000, 64)).mean(axis=1), bins=50, alpha=.6, label="n=64")
+  plt.legend(); plt.title("averages of n sales"); plt.show()
+debrief: |
+  Each 4× in data halves the spread, matching $\sigma/\sqrt n$ almost exactly. Notice the n = 4 histogram already looks bell-shaped even though single prices are skewed: that's the CLT.

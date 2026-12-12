@@ -1,0 +1,20 @@
+items:
+  - id: m2-conformal.rank
+    generator: generator.js
+    export: conformalRank
+  - id: m2-conformal.bad-model
+    type: choice
+    prompt: "You wrap a deliberately bad price model in split conformal. Compared with a good model's interval, the result is:"
+    choices:
+      - text: "Still about 90% coverage, but wider"
+        correct: true
+        feedback: "The guarantee holds for any model; quality shows up as width."
+      - text: "Below 90% coverage"
+        feedback: "Coverage depends on exchangeability, not on model quality. A bad model makes big errors on calibration too, so q grows to match."
+      - text: "Narrower, because bad models are overconfident"
+        feedback: "Conformal ignores the model's own confidence. It only looks at actual errors."
+  - id: m2-conformal.drift
+    type: explain
+    prompt: "Your 90% conformal intervals covered 91% of sales last week and 72% this week. Give two likely causes and what you'd do."
+    model_answer: |
+      Likely causes: (1) **the market moved** (collection index up or down after news, hype, a fee change), so new sales aren't exchangeable with calibration ones; (2) **the mix changed**, e.g. a new model got popular or sniping bots changed which sales you see. Response: recalibrate on the most recent window; split predictions into index × item premium (Module 5); and don't trade on stale intervals while coverage is low.

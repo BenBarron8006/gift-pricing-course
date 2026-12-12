@@ -1,0 +1,49 @@
+title: How biased is a snapshot?
+intro: |
+  `listings` has one row per listing with `listed_at`, `list_price_gram` and `sold_at` (blank = never sold in the window). You'll compare what a single snapshot of live listings shows with what all listings, and all sales, look like.
+predict: "Will the median asking price of the listings *live* at one moment be above, equal to, or below the median of *all* listings posted that week? By roughly how much?"
+starter: |
+  c = "Lantern Cat"
+  L = listings[listings.collection == c]
+  S = sales[sales.collection == c]
+
+  # A snapshot moment near the end of the data
+  T = L.listed_at.max() - pd.Timedelta(days=3)
+  week = L[(L.listed_at > T - pd.Timedelta(days=7)) & (L.listed_at <= T)]
+
+  # TODO: live at T = listed at or before T, and not yet sold at T
+  #   (sold_at is NaT if it never sold; NaT > T is False, so handle it with .isna())
+  live = None
+
+  med_all_listings = week.list_price_gram.median()
+  med_live = None      # TODO: median list price of `live`
+  med_sales = S[(S.ts > T - pd.Timedelta(days=7)) & (S.ts <= T)].price_gram.median()
+
+  print("median, all listings that week:", med_all_listings)
+  print("median, live snapshot at T:    ", med_live)
+  print("median, sales that week:       ", med_sales)
+  if med_live is not None:
+      print("snapshot / all listings ratio:", round(med_live / med_all_listings, 3))
+check: |
+  _L = listings[listings.collection == "Lantern Cat"]
+  _T = _L.listed_at.max() - pd.Timedelta(days=3)
+  _live = _L[(_L.listed_at <= _T) & (_L.sold_at.isna() | (_L.sold_at > _T))]
+  check(live is not None and len(live) == len(_live), "live has exactly the listings open at T")
+  check(med_live is not None and abs(med_live - _live.list_price_gram.median()) < 1e-9, "med_live is their median ask")
+  check(med_live is not None and med_live > med_all_listings, "the snapshot median is above the all-listings median (survivorship)")
+solution: |
+  c = "Lantern Cat"
+  L = listings[listings.collection == c]
+  S = sales[sales.collection == c]
+  T = L.listed_at.max() - pd.Timedelta(days=3)
+  week = L[(L.listed_at > T - pd.Timedelta(days=7)) & (L.listed_at <= T)]
+  live = L[(L.listed_at <= T) & (L.sold_at.isna() | (L.sold_at > T))]
+  med_all_listings = week.list_price_gram.median()
+  med_live = live.list_price_gram.median()
+  med_sales = S[(S.ts > T - pd.Timedelta(days=7)) & (S.ts <= T)].price_gram.median()
+  print("median, all listings that week:", med_all_listings)
+  print("median, live snapshot at T:    ", med_live)
+  print("median, sales that week:       ", med_sales)
+  print("snapshot / all listings ratio:", round(med_live / med_all_listings, 3))
+debrief: |
+  The snapshot sits well above both. Two effects stack: asks run above clearing prices, and the cheap asks have already sold. A model trained on snapshots would overprice everything, and "buy below model price" would then look like a great strategy that's really just buying normal items. On your own data, run this as soon as you have a week of logs.

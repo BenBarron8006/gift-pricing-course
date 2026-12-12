@@ -1,0 +1,7 @@
+id: m8-walk-forward
+title: "8.1 Walk-forward: never let the future leak in"
+est_minutes: 75
+kind: concept
+prereqs: [m3-flag-listings]
+sources:
+  - {label: "Bailey & López de Prado 2014", url: "https://papers.ssrn.com/abstract=2460551"}

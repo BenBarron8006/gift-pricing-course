@@ -1,0 +1,23 @@
+items:
+  - id: m2-lognormal-mle.bernoulli
+    type: numeric
+    prompt: "Of 20 listings posted at model price, 13 sold within 48 hours. What is the MLE of the probability of a 48-hour sale?"
+    answer:
+      value: 0.65
+      tol: 0.005
+    explanation: "$\\hat p = 13/20 = 0.65$, the value that maximizes $p^{13}(1-p)^7$."
+  - id: m2-lognormal-mle.ddof
+    type: choice
+    prompt: "The MLE of $\\sigma^2$ for normal log-prices divides by $n$. Compared with the usual sample variance (divide by $n-1$), it is:"
+    choices:
+      - text: "Slightly smaller, biased low, mostly matters when n is small"
+        correct: true
+      - text: "Slightly larger"
+        feedback: "Dividing by the bigger number $n$ gives the smaller value."
+      - text: "Identical"
+        feedback: "They differ by a factor $(n-1)/n$: 0.83 with 6 sales, 0.995 with 200."
+  - id: m2-lognormal-mle.assumption
+    type: explain
+    prompt: "When will the log-normal 90% interval be too narrow, and on which side?"
+    model_answer: |
+      When log-prices have **fatter tails than a normal**, typically grail sales far above the rest. A normal puts little probability out there, so the interval's **upper** edge is too low and more than 5% of sales land above it. It also fails if the market drifts (the past mean is stale), in either direction.

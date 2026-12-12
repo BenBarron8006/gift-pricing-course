@@ -1,0 +1,37 @@
+title: Verify k/(n+1) by simulation, then use it
+intro: |
+  First check the rank formula with simulated log-normal sales. Then build a real 90% interval from 39 Tiny Rocket sales.
+predict: "With 19 past sales, how often will the 20th fall below the smallest? Below the 10th smallest?"
+starter: |
+  rng = np.random.default_rng(2)
+  n, reps = 19, 50_000
+  sims = np.exp(rng.normal(3, 0.5, size=(reps, n + 1)))   # n past + 1 new, per row
+  past, new = np.sort(sims[:, :n], axis=1), sims[:, n]
+
+  sim_prob = {}
+  for k in [1, 5, 10]:
+      sim_prob[k] = None   # TODO: share of rows where new <= past[:, k-1]
+      print(k, sim_prob[k], "formula:", k / (n + 1))
+
+  # A real interval: the 39 most recent Tiny Rocket sales, k = 2
+  tr = np.sort(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[-39:])
+  lo = hi = None           # TODO: 2nd smallest and 2nd largest
+  print("90% PI for the next Tiny Rocket sale:", lo, hi)
+check: |
+  check(all(sim_prob[k] is not None for k in [1, 5, 10]), "all three probabilities simulated")
+  check(all(sim_prob[k] is not None and abs(sim_prob[k] - k / 20) < 0.01 for k in [1, 5, 10]), "simulation matches k/(n+1)")
+  check(lo == tr[1] and hi == tr[-2], "interval uses the 2nd smallest and 2nd largest")
+solution: |
+  rng = np.random.default_rng(2)
+  n, reps = 19, 50_000
+  sims = np.exp(rng.normal(3, 0.5, size=(reps, n + 1)))
+  past, new = np.sort(sims[:, :n], axis=1), sims[:, n]
+  sim_prob = {}
+  for k in [1, 5, 10]:
+      sim_prob[k] = (new <= past[:, k - 1]).mean()
+      print(k, round(sim_prob[k], 4), "formula:", k / (n + 1))
+  tr = np.sort(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[-39:])
+  lo, hi = tr[1], tr[-2]
+  print("90% PI for the next Tiny Rocket sale:", lo, hi)
+debrief: |
+  The simulation matches $k/(n+1)$ to two decimals, and the distribution you simulated from never entered the formula: try changing `rng.normal(3, 0.5, ...)` to anything else and it still holds. That's the point.

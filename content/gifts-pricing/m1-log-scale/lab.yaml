@@ -1,0 +1,47 @@
+title: Raw prices vs log prices
+intro: |
+  Plot one collection's sale prices on both scales, then compute four summaries and see which ones agree.
+predict: "For Lantern Cat, rank these from smallest to largest: the mean price, the median price, and $e^{\\text{mean log-price}}$. Which two will be nearly equal?"
+starter: |
+  c = "Lantern Cat"
+  p = sales.loc[sales.collection == c, "price_gram"]
+  y = np.log(p)
+
+  fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+  ax[0].hist(p, bins=60); ax[0].set_title("price (Gram)")
+  ax[1].hist(y, bins=60); ax[1].set_title("log price")
+  plt.show()
+
+  mean_price = p.mean()
+  median_price = p.median()
+  geo_mean = None        # TODO: e to the mean of the log prices
+  lognormal_mean = None  # TODO: e^(mu + sigma^2 / 2), using the mean and std of y
+
+  for name, v in [("mean", mean_price), ("median", median_price),
+                  ("exp(mean log)", geo_mean), ("exp(mu + s^2/2)", lognormal_mean)]:
+      print(f"{name:>16}: {v}")
+check: |
+  _y = np.log(sales.loc[sales.collection == "Lantern Cat", "price_gram"])
+  check(geo_mean is not None and abs(geo_mean - np.exp(_y.mean())) < 1e-6, "geo_mean = exp(mean log price)")
+  check(lognormal_mean is not None and abs(lognormal_mean - np.exp(_y.mean() + _y.std() ** 2 / 2)) < 0.01, "lognormal_mean uses mu + sigma^2/2")
+  check(lognormal_mean is not None and abs(np.log(lognormal_mean / mean_price)) < 0.05, "the log-normal formula lands within 5% of the raw mean")
+  check(mean_price > median_price, "the mean is above the median (right skew)")
+solution: |
+  c = "Lantern Cat"
+  p = sales.loc[sales.collection == c, "price_gram"]
+  y = np.log(p)
+  fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+  ax[0].hist(p, bins=60); ax[0].set_title("price (Gram)")
+  ax[1].hist(y, bins=60); ax[1].set_title("log price")
+  plt.show()
+  mean_price = p.mean()
+  median_price = p.median()
+  geo_mean = np.exp(y.mean())
+  lognormal_mean = np.exp(y.mean() + y.std() ** 2 / 2)
+  for name, v in [("mean", mean_price), ("median", median_price),
+                  ("exp(mean log)", geo_mean), ("exp(mu + s^2/2)", lognormal_mean)]:
+      print(f"{name:>16}: {v:.2f}")
+debrief: |
+  The raw histogram is a wall with a long right tail; the log histogram is much closer to a bell. The log-normal formula $e^{\mu + \sigma^2/2}$ lands within a couple of percent of the raw mean, so the model is useful.
+
+  But $e^{\text{mean log}}$ sits about 10% *below* the median. That's the log histogram telling you it isn't perfectly symmetric: this collection is a mix of a few very common models (cheap, many sales) and many rarer ones, so the log scale has a lump on the left. "Log-normal" is a first approximation for a whole collection. Within one attribute combination it fits much better, which is exactly why Module 3 models attributes. Look for the same lumps in your own data.

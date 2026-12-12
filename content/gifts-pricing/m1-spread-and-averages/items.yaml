@@ -1,0 +1,31 @@
+items:
+  - id: m1-spread-and-averages.se
+    generator: generator.js
+    export: standardError
+  - id: m1-spread-and-averages.quadruple
+    type: choice
+    prompt: "You have 25 sales of a model and want its average log-price to be **half** as uncertain. How many sales do you need in total?"
+    choices:
+      - text: "100"
+        correct: true
+        feedback: "SE ∝ 1/√n, so halving it needs 4× the data."
+      - text: "50"
+        feedback: "Doubling n only shrinks the SE by a factor √2 ≈ 1.41."
+      - text: "625"
+        feedback: "That would cut the SE by 5×. You squared n instead of multiplying it by 4."
+  - id: m1-spread-and-averages.var-add
+    type: numeric
+    prompt: "Daily gift returns in Gram have sd 3%. Daily Gram/USD returns have sd 4%. If they're independent, what is the sd of your daily **dollar** return, in %?"
+    answer:
+      value: 5
+      tol: 0.05
+      misconceptions:
+        - {value: 7, tol: 0.05, feedback: "Standard deviations don't add. Variances do: $3^2 + 4^2 = 25$."}
+        - {value: 25, tol: 0.1, feedback: "That's the variance (in %²). Take the square root."}
+    unit: "%"
+    explanation: "$\\sqrt{3^2 + 4^2} = 5\\%$. If they're positively correlated, it's more."
+  - id: m1-spread-and-averages.trust
+    type: explain
+    prompt: "Model A: 4 sales, average 25% above Model B, which has 100 sales. Log-price sd is 0.4. Is A clearly pricier? Show the numbers."
+    model_answer: |
+      A's SE is $0.4/\sqrt4 = 0.20$; B's is $0.04$. The SE of the difference is $\sqrt{0.2^2 + 0.04^2} \approx 0.20$. A gap of about $\log 1.25 = 0.22$ is only about **1.1 SE**, easily luck. Not clear yet.

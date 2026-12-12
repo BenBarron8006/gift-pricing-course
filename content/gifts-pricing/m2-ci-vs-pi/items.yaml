@@ -1,0 +1,23 @@
+items:
+  - id: m2-ci-vs-pi.halfwidth
+    generator: generator.js
+    export: piHalfWidth
+  - id: m2-ci-vs-pi.limit
+    type: choice
+    prompt: "You collect more and more sales of one model (its true price isn't moving). The 90% **prediction** interval for the next sale:"
+    choices:
+      - text: "Shrinks to a fixed, nonzero width"
+        correct: true
+        feedback: "It approaches $\\pm 1.645\\sigma$: single sales keep scattering however well you know the average."
+      - text: "Shrinks to zero width"
+        feedback: "That's the confidence interval. Knowing the average perfectly doesn't make the next sale predictable."
+      - text: "Stays the same width"
+        feedback: "It does shrink a little, because the $1/n$ term (uncertainty about the average) goes away."
+  - id: m2-ci-vs-pi.which
+    type: choice
+    prompt: "You want to know if a listing at 17 Gram is a bargain. Which interval do you compare it with?"
+    choices:
+      - text: "The prediction interval for the next sale of that item type"
+        correct: true
+      - text: "The confidence interval for its average price"
+        feedback: "The CI is about the average. Lots of normal sales fall outside it, so being below it doesn't make a listing cheap."

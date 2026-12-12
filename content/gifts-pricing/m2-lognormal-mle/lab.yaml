@@ -1,0 +1,49 @@
+title: Find the MLE by brute force, then check the formula
+intro: |
+  Use the first 20 Tiny Rocket sales. Compute the log-likelihood on a grid of $(\mu, \sigma)$ values, find the best one, and compare with the closed-form answer.
+predict: "Will the grid's best σ be closer to `y.std(ddof=0)` or `y.std(ddof=1)`?"
+starter: |
+  y = np.log(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[:20])
+  n = len(y)
+
+  def loglik(mu, sigma):
+      # TODO: normal log-likelihood of y (you can drop constants)
+      return None
+
+  mus = np.linspace(y.mean() - 0.5, y.mean() + 0.5, 401)
+  sigmas = np.linspace(0.1, 1.2, 441)
+  grid = np.array([[loglik(m, s) for s in sigmas] for m in mus]) if loglik(1, 1) is not None else None
+
+  mu_hat = sigma_hat = None
+  if grid is not None:
+      i, j = np.unravel_index(np.argmax(grid), grid.shape)
+      mu_hat, sigma_hat = mus[i], sigmas[j]
+      print("grid MLE:", round(mu_hat, 4), round(sigma_hat, 4))
+      print("formula: ", round(y.mean(), 4), round(y.std(ddof=0), 4), "(ddof=1:", round(y.std(ddof=1), 4), ")")
+
+  pi_low = pi_high = None   # TODO: 90% log-normal PI for the next sale, in Gram
+  print("90% PI:", pi_low, pi_high)
+check: |
+  check(mu_hat is not None and abs(mu_hat - y.mean()) < 0.003, "grid mu matches the sample mean of logs")
+  check(sigma_hat is not None and abs(sigma_hat - y.std(ddof=0)) < 0.003, "grid sigma matches the ddof=0 sd")
+  _h = 1.645 * y.std(ddof=0) * np.sqrt(1 + 1 / n)
+  check(pi_low is not None and abs(np.log(pi_low) - (y.mean() - _h)) < 0.02 and abs(np.log(pi_high) - (y.mean() + _h)) < 0.02, "PI = exp(mu ± 1.645 sigma sqrt(1 + 1/n))")
+solution: |
+  y = np.log(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[:20])
+  n = len(y)
+  def loglik(mu, sigma):
+      return -n * np.log(sigma) - ((y - mu) ** 2).sum() / (2 * sigma ** 2)
+  mus = np.linspace(y.mean() - 0.5, y.mean() + 0.5, 401)
+  sigmas = np.linspace(0.1, 1.2, 441)
+  grid = np.array([[loglik(m, s) for s in sigmas] for m in mus])
+  i, j = np.unravel_index(np.argmax(grid), grid.shape)
+  mu_hat, sigma_hat = mus[i], sigmas[j]
+  print("grid MLE:", round(mu_hat, 4), round(sigma_hat, 4))
+  print("formula: ", round(y.mean(), 4), round(y.std(ddof=0), 4), "(ddof=1:", round(y.std(ddof=1), 4), ")")
+  h = 1.645 * sigma_hat * np.sqrt(1 + 1 / n)
+  pi_low, pi_high = np.exp(mu_hat - h), np.exp(mu_hat + h)
+  print("90% PI:", round(pi_low, 1), round(pi_high, 1))
+  plt.contour(sigmas, mus, grid, levels=30); plt.xlabel("sigma"); plt.ylabel("mu")
+  plt.plot(sigma_hat, mu_hat, "r*", ms=12); plt.title("log-likelihood"); plt.show()
+debrief: |
+  The grid lands on the closed form with `ddof=0`: the MLE divides by $n$. The contour plot shows the likelihood is a hill; Module 4 will turn this same hill into a posterior by multiplying by a prior.

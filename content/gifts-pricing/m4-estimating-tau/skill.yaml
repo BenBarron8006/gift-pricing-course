@@ -1,0 +1,7 @@
+id: m4-estimating-tau
+title: "4.3 Learning τ from the data (empirical Bayes)"
+est_minutes: 75
+kind: concept
+prereqs: [m4-partial-pooling]
+sources:
+  - {label: "Statistical Rethinking lecture 12", url: "https://github.com/rmcelreath/stat_rethinking_2025"}

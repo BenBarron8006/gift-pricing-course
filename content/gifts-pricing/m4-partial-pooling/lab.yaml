@@ -1,0 +1,48 @@
+title: No pooling vs partial pooling on a market you control
+intro: |
+  Simulate 400 backdrops with true premiums $\theta_j \sim N(0, \tau^2)$ and Zipf-like sale counts (a few popular, most thin), so you know every true premium. Compare the error of no pooling and partial pooling, by how many sales each backdrop has.
+predict: "For backdrops with 1–4 sales, how much smaller will the partial-pooling error be than the no-pooling error? For backdrops with 50+ sales?"
+starter: |
+  rng = np.random.default_rng(5)
+  J, sigma, tau = 400, 0.25, 0.2
+  theta = rng.normal(0, tau, J)                           # true premiums
+  n = np.maximum(1, (200 / np.arange(1, J + 1) ** 0.9).astype(int))   # sales per backdrop
+  rbar = theta + rng.normal(0, sigma / np.sqrt(n))         # observed average residuals
+
+  no_pool = rbar
+  B = None                 # TODO: shrinkage weights n / (n + sigma^2 / tau^2)
+  partial = None           # TODO: partial-pooling estimates (mu = 0 here)
+
+  if partial is not None:
+      df = pd.DataFrame({"n": n, "err_no": no_pool - theta, "err_partial": partial - theta})
+      df["bucket"] = pd.cut(df.n, [0, 4, 20, 50, 1000], labels=["1-4", "5-20", "21-50", "50+"])
+      table = df.groupby("bucket", observed=True).agg(backdrops=("n", "size"),
+          rmse_no=("err_no", lambda e: np.sqrt(np.mean(e**2))),
+          rmse_partial=("err_partial", lambda e: np.sqrt(np.mean(e**2))))
+      print(table.round(3))
+      plt.scatter(rbar, partial, c=np.log(n), s=10); plt.plot([-.6, .6], [-.6, .6], "k--")
+      plt.xlabel("no pooling"); plt.ylabel("partial pooling"); plt.title("color = log(sales)"); plt.show()
+check: |
+  check(B is not None and np.allclose(B, n / (n + sigma**2 / tau**2)), "shrinkage weights")
+  check(partial is not None and np.allclose(partial, B * rbar), "partial = B * rbar")
+  _thin = n <= 4
+  check(partial is not None and np.sqrt(np.mean((partial - theta)[_thin] ** 2)) < 0.85 * np.sqrt(np.mean((rbar - theta)[_thin] ** 2)), "partial pooling cuts thin-backdrop error by over 15%")
+solution: |
+  rng = np.random.default_rng(5)
+  J, sigma, tau = 400, 0.25, 0.2
+  theta = rng.normal(0, tau, J)
+  n = np.maximum(1, (200 / np.arange(1, J + 1) ** 0.9).astype(int))
+  rbar = theta + rng.normal(0, sigma / np.sqrt(n))
+  no_pool = rbar
+  B = n / (n + sigma**2 / tau**2)
+  partial = B * rbar
+  df = pd.DataFrame({"n": n, "err_no": no_pool - theta, "err_partial": partial - theta})
+  df["bucket"] = pd.cut(df.n, [0, 4, 20, 50, 1000], labels=["1-4", "5-20", "21-50", "50+"])
+  table = df.groupby("bucket", observed=True).agg(backdrops=("n", "size"),
+      rmse_no=("err_no", lambda e: np.sqrt(np.mean(e**2))),
+      rmse_partial=("err_partial", lambda e: np.sqrt(np.mean(e**2))))
+  print(table.round(3))
+  plt.scatter(rbar, partial, c=np.log(n), s=10); plt.plot([-.6, .6], [-.6, .6], "k--")
+  plt.xlabel("no pooling"); plt.ylabel("partial pooling"); plt.title("color = log(sales)"); plt.show()
+debrief: |
+  For thin backdrops the error drops a lot; for 50+ sales the two are nearly identical. The scatter shows the mechanism: thin backdrops (dark points) are pulled toward 0, popular ones sit on the diagonal. Here you were *given* τ. In real data you aren't, which is next.

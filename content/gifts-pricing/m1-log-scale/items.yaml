@@ -1,0 +1,28 @@
+items:
+  - id: m1-log-scale.mean-median
+    type: numeric
+    prompt: "Sales of one model: 5, 6, 6, 7, 8, 9, 120 Gram. What is the **median**?"
+    answer:
+      value: 7
+      tol: 0.01
+      misconceptions:
+        - {value: 23, tol: 0.1, feedback: "That's the mean. One 120 sale drags it up; the question asks for the middle value."}
+        - {value: 6.5, tol: 0.01, feedback: "With 7 values the median is the 4th one, not an average of two."}
+    explanation: "Sorted, the 4th of 7 values is 7. The mean is 23, which only one sale is anywhere near."
+  - id: m1-log-scale.lognormal-mean
+    generator: generator.js
+    export: lognormalMean
+  - id: m1-log-scale.log-percent
+    generator: generator.js
+    export: logToPercent
+  - id: m1-log-scale.exp-mean-log
+    type: choice
+    prompt: "You average the log-prices of a collection's sales and exponentiate: $e^{\\overline{\\log p}}$. What did you get?"
+    choices:
+      - text: "(About) the median price"
+        correct: true
+        feedback: "Right, if log-price is roughly symmetric. It's also called the geometric mean."
+      - text: "The mean price"
+        feedback: "The mean price is higher by a factor $e^{\\sigma^2/2}$. Exponentiating an average of logs undoes the logs but not the skew."
+      - text: "Nothing meaningful; logs of prices can't be averaged"
+        feedback: "They can, and it's usually the better summary. It's the geometric mean, ≈ median for log-normal data."

@@ -1,0 +1,27 @@
+items:
+  - id: m1-listings-vs-sales.disappear
+    type: choice
+    prompt: "Your hourly logger saw a listing at 14:00 and it's gone at 15:00. What can you conclude?"
+    choices:
+      - text: "It sold at roughly its list price."
+        feedback: "Not necessarily. It could have been delisted, repriced (new listing id), or moved to another venue. Only a sale record tells you it sold, and at what price."
+      - text: "It sold, was delisted, or moved. You can't tell which without a sale record."
+        correct: true
+      - text: "It was underpriced, since it went fast."
+        feedback: "Fast disappearance is *weak* evidence of underpricing, but delistings and venue moves also make listings vanish. Don't label it without the sale."
+  - id: m1-listings-vs-sales.snapshot-bias
+    type: choice
+    prompt: "You take one snapshot of all live listings and compute the median asking price. Compared with the median of what items actually sold for that week, it is most likely:"
+    choices:
+      - text: "Higher"
+        correct: true
+        feedback: "Survivorship: cheap listings sell and vanish, so a snapshot is weighted toward overpriced ones that sit. And asks are above clearing prices to begin with."
+      - text: "About the same"
+        feedback: "Only if listings sold at random regardless of price. They don't: cheap ones go first."
+      - text: "Lower"
+        feedback: "That would need overpriced listings to sell faster than cheap ones. Buyers do the opposite."
+  - id: m1-listings-vs-sales.why-hourly
+    type: explain
+    prompt: "Why does a logger that runs every hour systematically miss the best deals, and why does that matter for a trading strategy?"
+    model_answer: |
+      Underpriced listings get bought (often by bots) within seconds or minutes, so most never survive to an hourly snapshot. A backtest on hourly data therefore **sees fewer deals than exist** but also **assumes you could have bought the ones it does see**, which may not be true either. Your realistic edge has to come from the listings that are still there when *you* look: a better price model on items that aren't obviously cheap, not raw speed.

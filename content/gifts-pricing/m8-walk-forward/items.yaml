@@ -1,0 +1,17 @@
+items:
+  - id: m8-walk-forward.leak
+    type: choice
+    prompt: "Which of these is lookahead bias?"
+    choices:
+      - text: "Choosing the flag threshold that maximized profit over the full history, then reporting that profit"
+        correct: true
+        feedback: "The threshold was picked using the outcomes you're reporting. Choose it on an earlier window, test on a later one."
+      - text: "Fitting the model on days d−16 to d−3 and trading on day d"
+        feedback: "That only uses the past: fine."
+      - text: "Recording each listing's sold_at to compute your P&L afterwards"
+        feedback: "Using outcomes to *score* decisions is fine. Using them to *make* decisions is the leak."
+  - id: m8-walk-forward.cv-vs-bt
+    type: explain
+    prompt: "Your backtest's pricing error is 0.20 but your time-split CV error was 0.34. What do you suspect and how do you check?"
+    model_answer: |
+      A **leak**: the backtest is using information from after each decision (a full-sample fit, settings tuned on the whole period, or outcome columns). Check by listing every input to each decision with the time it became known and asserting it's before the decision; rerun with the model refit strictly walk-forward; compare.

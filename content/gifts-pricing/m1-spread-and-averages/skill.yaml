@@ -1,0 +1,7 @@
+id: m1-spread-and-averages
+title: "1.3 Spread, averages and the √n rule"
+est_minutes: 75
+kind: concept
+prereqs: [m1-log-scale]
+sources:
+  - {label: "MIT 18.05 classes 5–7", url: "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/"}

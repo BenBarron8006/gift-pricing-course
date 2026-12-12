@@ -1,0 +1,27 @@
+items:
+  - id: m3-flag-listings.edge
+    type: numeric
+    prompt: "Model price 30 Gram, market re-level $\\ell = +0.05$, conformal $q = 0.40$. Below what list price (Gram) do you flag a listing?"
+    answer:
+      value: 21.15
+      tol: 0.1
+      misconceptions:
+        - {value: 20.11, tol: 0.1, feedback: "You left out the re-level. Add $\\ell$ before subtracting $q$: $30 e^{0.05 - 0.40}$."}
+        - {value: 18.9, tol: 0.1, feedback: "You subtracted 40% instead of $q$ in logs, or skipped the re-level. Work on the log scale: $30 e^{0.05 - 0.40}$."}
+    unit: "Gram"
+    explanation: "$30 e^{0.05 - 0.40} = 30 e^{-0.35} = 21.1$."
+  - id: m3-flag-listings.sniped
+    type: choice
+    prompt: "85% of your flagged listings sold within an hour of listing. Your logger checks hourly. What's the most important implication?"
+    choices:
+      - text: "Most flags are gone before you see them; a backtest that assumes you bought them will overstate profit."
+        correct: true
+      - text: "The model is great, so trade every flag."
+        feedback: "The model may be fine. The problem is you can't buy what someone else already bought."
+      - text: "Flags that sell fast are false positives."
+        feedback: "The opposite: selling fast is evidence they really were cheap. That's why someone faster got them."
+  - id: m3-flag-listings.adverse
+    type: explain
+    prompt: "Why might the flagged listings that are still available after an hour be worse bets than the flags overall?"
+    model_answer: |
+      **Adverse selection.** Faster traders and bots already took the obvious bargains. What's left are flags they passed on, and they may know something your model doesn't: a flaw, an attribute effect your model gets wrong, a seller who will relist cheaper, or a collection about to drop. So the *available* flags are a biased sample with a lower expected edge than "all flags" suggests.

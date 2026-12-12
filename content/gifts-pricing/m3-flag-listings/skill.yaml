@@ -1,0 +1,8 @@
+id: m3-flag-listings
+title: "3.5 Flagging underpriced listings (and who gets them)"
+est_minutes: 100
+kind: application
+prereqs: [m3-ridge, m2-conformal]
+sources:
+  - {label: "ISLP chapters 3 and 6", url: "https://statlearning.com"}
+  - {label: "Angelopoulos & Bates, section 2", url: "https://arxiv.org/abs/2107.07511"}

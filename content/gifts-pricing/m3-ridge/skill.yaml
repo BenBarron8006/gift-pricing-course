@@ -1,0 +1,7 @@
+id: m3-ridge
+title: "3.4 Ridge and lasso: shrink what you can't support"
+est_minutes: 90
+kind: concept
+prereqs: [m3-time-split-cv]
+sources:
+  - {label: "ISLP chapter 6", url: "https://statlearning.com"}

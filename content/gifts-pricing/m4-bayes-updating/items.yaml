@@ -1,0 +1,18 @@
+items:
+  - id: m4-bayes-updating.normal
+    generator: generator.js
+    export: normalUpdate
+  - id: m4-bayes-updating.beta
+    generator: generator.js
+    export: betaUpdate
+  - id: m4-bayes-updating.ridge
+    type: choice
+    prompt: "Noise sd $\\sigma = 0.3$, prior sd for premiums $\\tau = 0.15$. What ridge λ matches this prior?"
+    choices:
+      - text: "4"
+        correct: true
+        feedback: "$\\lambda = \\sigma^2/\\tau^2 = 0.09/0.0225 = 4$: the prior counts as 4 pseudo-sales."
+      - text: "2"
+        feedback: "That's $\\sigma/\\tau$. The ratio of *variances* is what matters: $\\sigma^2/\\tau^2$."
+      - text: "0.25"
+        feedback: "Upside down: a tight prior (small τ) means strong shrinkage, so a large λ."

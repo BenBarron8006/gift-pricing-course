@@ -1,0 +1,8 @@
+id: m1-flip-ev
+title: "1.4 Expected value of a flip: fees and Gram"
+est_minutes: 75
+kind: application
+prereqs: [m1-spread-and-averages]
+sources:
+  - {label: "MIT 18.05 classes 4–6", url: "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/"}
+  - {label: "scommerce: Telegram gift fees cut to 2%", url: "https://www.scommerce.com/telegram-gift-fees/"}

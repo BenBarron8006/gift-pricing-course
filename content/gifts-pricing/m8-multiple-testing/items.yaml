@@ -1,0 +1,25 @@
+items:
+  - id: m8-multiple-testing.factor
+    type: choice
+    prompt: "You ran 40 zero-skill variants. About how many standard errors above zero do you expect the best one's Sharpe to be?"
+    choices:
+      - text: "About 2.2"
+        correct: true
+      - text: "About 0, since none has skill"
+        feedback: "The *average* is about 0. The *best* of 40 is selected for being high."
+      - text: "About 40"
+        feedback: "The expected max grows very slowly with N: roughly $\\sqrt{2\\ln N}$ standard errors."
+  - id: m8-multiple-testing.se
+    type: numeric
+    prompt: "A strategy's daily Sharpe is 0.10 over 250 trading days. Approximate standard error of that daily Sharpe?"
+    answer:
+      value: 0.0634
+      tol: 0.001
+      misconceptions:
+        - {value: 0.004, tol: 0.0005, feedback: "That's $1/T$. The SE shrinks like $1/\\sqrt T$."}
+    explanation: "$\\sqrt{(1 + 0.005)/250} = 0.0634$. So a daily SR of 0.10 is only 1.6 SE from zero."
+  - id: m8-multiple-testing.selftest
+    type: explain
+    prompt: "You tried 40 parameter settings and kept the best one. What does that do to its expected live performance?"
+    model_answer: |
+      The best of 40 was selected partly for **luck**, so its backtest Sharpe overstates its true Sharpe; live, the luck doesn't repeat and performance **regresses toward the true edge** (possibly zero). With no skill, the best of 40 is expected about 2.2 standard errors above zero. Correct with the deflated Sharpe ratio using N = 40.

@@ -1,0 +1,8 @@
+id: m1-listings-vs-sales
+title: "1.1 Listings, sales, and what to log"
+est_minutes: 60
+kind: concept
+prereqs: []
+sources:
+  - {label: "Telegram API: payments.getResaleStarGifts", url: "https://core.telegram.org/method/payments.getResaleStarGifts"}
+  - {label: "TON Adoption market guide", url: "https://ton-adoption.xyz/en/blog/telegram-gifts-2026-how-the-market-works/"}

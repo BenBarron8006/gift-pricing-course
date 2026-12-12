@@ -1,0 +1,7 @@
+id: m8-multiple-testing
+title: "8.3 The best of many backtests: the deflated Sharpe ratio"
+est_minutes: 100
+kind: concept
+prereqs: [m8-costs-and-fills, m1-spread-and-averages]
+sources:
+  - {label: "Bailey & López de Prado 2014, The Deflated Sharpe Ratio", url: "https://papers.ssrn.com/abstract=2460551"}

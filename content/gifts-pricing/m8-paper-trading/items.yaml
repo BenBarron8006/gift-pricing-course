@@ -1,0 +1,22 @@
+items:
+  - id: m8-paper-trading.drawdown
+    type: numeric
+    prompt: "Equity path after each trade, in dollars: 500, 540, 520, 580, 510, 530, 600. What was the worst drawdown, in % of the peak?"
+    answer:
+      value: 12.07
+      tol: 0.1
+      misconceptions:
+        - {value: 14, tol: 0.1, feedback: "Drawdown is measured from the running **peak** (580), not from the start: (580 − 510)/580."}
+        - {value: 70, tol: 0.1, feedback: "That's the drop in dollars. Express it as a fraction of the peak."}
+    unit: "%"
+    explanation: "Peak 580 before the drop to 510: $70/580 = 12.1\\%$."
+  - id: m8-paper-trading.fail
+    type: choice
+    prompt: "After 4 weeks, coverage is 79%. Everything else passes. What do you do?"
+    choices:
+      - text: "No-go. Go back to the interval model (Modules 2, 4, 5), fix it, and paper trade again."
+        correct: true
+      - text: "Go live: P&L is positive, which is what matters"
+        feedback: "Undercovering intervals mean the model is overconfident, so position sizes and flags are built on wrong risk. The P&L may be luck."
+      - text: "Relax the coverage threshold to 75–95%"
+        feedback: "Moving the threshold after seeing the result defeats the purpose of a pre-committed gate."

@@ -1,0 +1,65 @@
+title: Ridge rescues the combo model
+intro: |
+  Lantern Cat, with main effects plus every model × backdrop combo. Choose $\lambda$ on a validation window (train days 0–29, validate 30–44), then refit on days 0–44 and test on 45–59. Compare with plain least squares, overall and on test sales whose combo had fewer than 5 training sales. scikit-learn loads on first import (a few seconds).
+predict: "Which λ will validation pick from [0.3, 1, 3, 10, 30, 100]? Will ridge beat least squares on the thin combos by more or less than on all sales?"
+starter: |
+  from sklearn.linear_model import Ridge, LinearRegression
+  import scipy.sparse as sp   # ~5 nonzeros per row: sparse makes this ~50x faster
+
+  g = sales[sales.collection == "Lantern Cat"].copy()
+  y = np.log(g.price_gram).to_numpy()
+  day = (g.ts - g.ts.min().normalize()).dt.days.to_numpy()
+  combo = g.model + " | " + g.backdrop
+  X = sp.csr_matrix(pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
+                 pd.get_dummies(combo, prefix="combo", dtype=float),
+                 (g.mint < 100).astype(float).rename("m100"),
+                 ((g.mint >= 100) & (g.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy())
+  rmse = lambda a, b: np.sqrt(np.mean((a - b) ** 2))
+
+  tr, va = day < 30, (day >= 30) & (day < 45)
+  val_scores = {}
+  for lam in [0.3, 1, 3, 10, 30, 100]:
+      val_scores[lam] = None   # TODO: fit Ridge(alpha=lam) on tr, RMSE on va
+  best_lam = None              # TODO: the lam with the lowest validation RMSE
+  print("validation RMSE:", val_scores, "-> best", best_lam)
+
+  train, test = day < 45, day >= 45
+  ols_pred = LinearRegression().fit(X[train], y[train]).predict(X[test])
+  ridge_pred = None            # TODO: Ridge(alpha=best_lam) fit on train, predict test
+
+  n_train = combo[train].value_counts()
+  thin = combo[test].map(n_train).fillna(0).to_numpy() < 5
+  if ridge_pred is not None:
+      print(f"all test sales:  OLS {rmse(y[test], ols_pred):.3f}   ridge {rmse(y[test], ridge_pred):.3f}")
+      print(f"thin combos ({thin.sum()}): OLS {rmse(y[test][thin], ols_pred[thin]):.3f}   ridge {rmse(y[test][thin], ridge_pred[thin]):.3f}")
+check: |
+  check(best_lam is not None and val_scores[best_lam] == min(val_scores.values()), "best_lam has the lowest validation RMSE")
+  check(ridge_pred is not None and rmse(y[test], ridge_pred) < rmse(y[test], ols_pred), "ridge beats least squares on the test period")
+  check(ridge_pred is not None and rmse(y[test][thin], ridge_pred[thin]) < rmse(y[test][thin], ols_pred[thin]), "ridge beats least squares on thin combos")
+solution: |
+  from sklearn.linear_model import Ridge, LinearRegression
+  import scipy.sparse as sp   # ~5 nonzeros per row: sparse makes this ~50x faster
+  g = sales[sales.collection == "Lantern Cat"].copy()
+  y = np.log(g.price_gram).to_numpy()
+  day = (g.ts - g.ts.min().normalize()).dt.days.to_numpy()
+  combo = g.model + " | " + g.backdrop
+  X = sp.csr_matrix(pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
+                 pd.get_dummies(combo, prefix="combo", dtype=float),
+                 (g.mint < 100).astype(float).rename("m100"),
+                 ((g.mint >= 100) & (g.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy())
+  rmse = lambda a, b: np.sqrt(np.mean((a - b) ** 2))
+  tr, va = day < 30, (day >= 30) & (day < 45)
+  val_scores = {}
+  for lam in [0.3, 1, 3, 10, 30, 100]:
+      val_scores[lam] = rmse(y[va], Ridge(alpha=lam).fit(X[tr], y[tr]).predict(X[va]))
+  best_lam = min(val_scores, key=val_scores.get)
+  print("validation RMSE:", {k: round(float(v), 4) for k, v in val_scores.items()}, "-> best", best_lam)
+  train, test = day < 45, day >= 45
+  ols_pred = LinearRegression().fit(X[train], y[train]).predict(X[test])
+  ridge_pred = Ridge(alpha=best_lam).fit(X[train], y[train]).predict(X[test])
+  n_train = combo[train].value_counts()
+  thin = combo[test].map(n_train).fillna(0).to_numpy() < 5
+  print(f"all test sales:  OLS {rmse(y[test], ols_pred):.3f}   ridge {rmse(y[test], ridge_pred):.3f}")
+  print(f"thin combos ({thin.sum()}): OLS {rmse(y[test][thin], ols_pred[thin]):.3f}   ridge {rmse(y[test][thin], ridge_pred[thin]):.3f}")
+debrief: |
+  Ridge wins, and the gap is biggest on the thin combos, the ones with almost no history. In the sample market the true combo effects are all zero (premiums only add), so the ideal combo coefficients are 0 and ridge gets closer by shrinking. In real data some combos may genuinely matter; validation tells you how much shrinkage the data supports.

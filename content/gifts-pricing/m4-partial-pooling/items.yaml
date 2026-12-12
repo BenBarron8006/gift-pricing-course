@@ -1,0 +1,26 @@
+items:
+  - id: m4-partial-pooling.weight
+    type: numeric
+    prompt: "$\\sigma = 0.3$, $\\tau = 0.15$. A backdrop has 6 sales averaging 0.24 above the collection average (μ = 0). What is its partially pooled premium?"
+    answer:
+      value: 0.144
+      tol: 0.002
+      misconceptions:
+        - {value: 0.24, tol: 0.002, feedback: "That's no pooling. Multiply by $B = n/(n + \\sigma^2/\\tau^2) = 6/10$."}
+        - {value: 0.096, tol: 0.002, feedback: "You used $1 - B$ as the weight on the data."}
+    explanation: "$\\sigma^2/\\tau^2 = 4$, $B = 6/10$, so $0.6 \\times 0.24 = 0.144$."
+  - id: m4-partial-pooling.tau-small
+    type: choice
+    prompt: "If backdrops in a collection barely differ in true value (τ very small), partial pooling behaves like:"
+    choices:
+      - text: "Complete pooling: every backdrop gets close to the average"
+        correct: true
+      - text: "No pooling: every backdrop gets its own average"
+        feedback: "Small τ makes $\\sigma^2/\\tau^2$ huge, so $B_j \\to 0$ for all but enormous $n_j$."
+      - text: "It depends only on n"
+        feedback: "It depends on $n_j$ relative to $\\sigma^2/\\tau^2$. Shrink τ and the same $n_j$ gets less weight."
+  - id: m4-partial-pooling.explain
+    type: explain
+    prompt: "Explain partial pooling to a non-statistician using two backdrops, one with 3 sales and one with 300."
+    model_answer: |
+      Each backdrop's price is a **blend** of its own sales and what backdrops typically go for. The 300-sale backdrop's own record is reliable, so its blend is almost all its own data. Three sales could easily be luck, so that backdrop's blend leans mostly on the typical value, moving toward its own record as more sales come in.

@@ -1,0 +1,89 @@
+:root {
+  --bg: #fbfaf7; --fg: #1d1d1f; --muted: #6b6b70; --line: #e4e1da; --card: #fff;
+  --accent: #2f5fd0; --good: #1f7a45; --bad: #b3261e; --warn: #8a5a00; --code: #f3f1ec;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151517; --fg: #ececee; --muted: #9a9aa2; --line: #2c2c31; --card: #1d1d21;
+    --accent: #7ea2ff; --good: #5cc98a; --bad: #ff8a80; --warn: #f0b85a; --code: #232328; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+a { color: var(--accent); }
+header { display: flex; align-items: center; gap: 1.5rem; padding: .7rem 1.2rem; border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; background: var(--bg); z-index: 5; flex-wrap: wrap; }
+.brand { font-weight: 700; text-decoration: none; color: var(--fg); }
+nav { display: flex; gap: 1rem; }
+nav a { text-decoration: none; color: var(--muted); }
+nav a.active { color: var(--fg); font-weight: 600; }
+main { max-width: 860px; margin: 0 auto; padding: 1rem 1.2rem 4rem; }
+footer { text-align: center; padding: 2rem 1rem; font-size: .85rem; }
+#pystatus { position: fixed; bottom: 1rem; right: 1rem; background: var(--card); border: 1px solid var(--line);
+  padding: .5rem .8rem; border-radius: 8px; font-size: .85rem; max-width: 22rem; z-index: 10; }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: .6rem 0; }
+h2 { font-size: 1.25rem; margin-top: 2.2rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.lesson h2 { border: 0; padding-top: 0; margin-top: 1.8rem; }
+.muted { color: var(--muted); }
+.crumbs { font-size: .9rem; color: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; margin: .8rem 0; }
+.cards .card { margin: 0; }
+.card h3 { margin: 0 0 .4rem; font-size: .95rem; color: var(--muted); font-weight: 600; }
+.big { font-size: 1.6rem; font-weight: 700; margin: .2rem 0; }
+.modules { display: grid; gap: .6rem; }
+.module { display: flex; gap: 1rem; align-items: center; text-decoration: none; color: var(--fg);
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; }
+.mnum { font-size: 1.5rem; font-weight: 700; width: 2rem; text-align: center; color: var(--accent); }
+.mbody { flex: 1; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: .4rem; overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--accent); }
+table { border-collapse: collapse; width: 100%; margin: .8rem 0; font-size: .95rem; }
+th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr.now td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.skills li { margin: .35rem 0; }
+.skills li.done a { color: var(--good); }
+.lesson { font-size: 1.02rem; }
+.lesson blockquote { margin: 1rem 0; padding: .6rem 1rem; border-left: 4px solid var(--accent); background: var(--card); border-radius: 0 8px 8px 0; }
+.lesson blockquote p { margin: .3rem 0; }
+code { background: var(--code); padding: .08rem .3rem; border-radius: 4px; font-size: .92em; }
+pre { background: var(--code); padding: .8rem; border-radius: 8px; overflow-x: auto; font-size: .88rem; }
+pre code { background: none; padding: 0; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: .2rem 0; }
+button, .button { font: inherit; padding: .45rem .9rem; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--fg); cursor: pointer; text-decoration: none; display: inline-block; }
+button.primary, .button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.ghost { background: transparent; }
+button:disabled { opacity: .5; cursor: wait; }
+input[type=text], input[type=date], textarea { font: inherit; padding: .45rem .6rem; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--card); color: var(--fg); }
+textarea { width: 100%; }
+textarea.code { font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; font-size: .88rem;
+  line-height: 1.45; background: var(--code); tab-size: 4; white-space: pre; overflow-x: auto; min-height: 160px; }
+.row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .6rem 0; }
+.item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; margin: .8rem 0; }
+.item .prompt p:first-child { margin-top: 0; }
+.answer-area { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.answer-area textarea { flex-basis: 100%; }
+.choice { text-align: left; width: 100%; }
+.choice.picked-good { border-color: var(--good); }
+.choice.picked-bad { border-color: var(--bad); }
+.feedback { margin-top: .6rem; }
+.feedback.good strong, .good { color: var(--good); }
+.feedback.bad strong, .bad { color: var(--bad); }
+.warn { color: var(--warn); }
+.feedback .explain, .feedback .model { color: var(--fg); margin-top: .4rem; padding: .5rem .8rem; border-left: 3px solid var(--line); }
+.hint { margin-top: .4rem; padding: .4rem .7rem; background: var(--code); border-radius: 6px; font-size: .95rem; }
+.tag { font-size: .8rem; color: var(--muted); margin: 1.2rem 0 -.5rem; }
+.lab { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .8rem 1rem; }
+.predict { display: block; margin: .6rem 0; }
+.predict textarea { margin-top: .3rem; }
+.out { margin-top: .6rem; }
+.out:empty { display: none; }
+.out.running::before { content: "Running…"; color: var(--muted); }
+.out pre { white-space: pre-wrap; max-height: 28rem; overflow: auto; }
+.out img { max-width: 100%; background: #fff; border-radius: 6px; margin: .4rem 0; }
+pre.err, span.err { color: var(--bad); }
+.done-row { margin-top: 1.4rem; justify-content: space-between; }
+.unit { color: var(--muted); }
+details summary { cursor: pointer; margin-top: .6rem; }
+@media (max-width: 600px) { main { padding: .6rem .8rem 3rem; } h1 { font-size: 1.4rem; } }

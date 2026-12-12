@@ -1,0 +1,27 @@
+items:
+  - id: m4-estimating-tau.mom
+    type: numeric
+    prompt: "Raw backdrop averages have variance 0.09. Each backdrop has 4 sales and $\\sigma = 0.4$. Method-of-moments estimate of $\\tau$?"
+    answer:
+      value: 0.2236
+      tol: 0.003
+      misconceptions:
+        - {value: 0.3, tol: 0.002, feedback: "That's the sd of the raw averages. Subtract the noise variance $\\sigma^2/n = 0.04$ first."}
+        - {value: 0.05, tol: 0.002, feedback: "That's $\\tau^2$. Take the square root."}
+    explanation: "$\\hat\\tau^2 = 0.09 - 0.16/4 = 0.05$, so $\\hat\\tau = 0.224$."
+  - id: m4-estimating-tau.leaderboard
+    type: choice
+    prompt: "You rank backdrops by raw average residual. Who tends to sit at the very top and very bottom?"
+    choices:
+      - text: "Backdrops with very few sales"
+        correct: true
+        feedback: "Their averages have the most noise ($\\sigma^2/n_j$), so they land at the extremes by luck."
+      - text: "The rarest backdrops"
+        feedback: "Rare backdrops may be pricier, but the *extremes* of a raw ranking are dominated by noise, i.e. by low $n_j$."
+      - text: "The most popular backdrops"
+        feedback: "Popular backdrops have precise averages, so they rarely land at the extremes by chance."
+  - id: m4-estimating-tau.within
+    type: explain
+    prompt: "Why estimate σ from deviations *within* each backdrop instead of the overall residual spread?"
+    model_answer: |
+      The overall residual spread mixes two things: sale-to-sale noise (σ) **and** differences between backdrops (τ). Using it as σ would double-count the between-backdrop spread, overstate noise, and shrink everything too much. Within-backdrop deviations contain only the noise.

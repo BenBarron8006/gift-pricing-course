@@ -1,0 +1,26 @@
+items:
+  - id: m3-ridge.weight
+    type: numeric
+    prompt: "A combo dummy has 4 sales with average residual 0.30. With ridge $\\lambda = 6$ (and ignoring other columns), what is its estimated coefficient?"
+    answer:
+      value: 0.12
+      tol: 0.002
+      misconceptions:
+        - {value: 0.3, tol: 0.002, feedback: "That's the unpenalized estimate. Ridge multiplies it by $n/(n + \\lambda) = 4/10$."}
+        - {value: 0.18, tol: 0.002, feedback: "You used weight $\\lambda/(n+\\lambda)$. The weight on the data is $n/(n+\\lambda)$."}
+    explanation: "$\\frac{4}{4 + 6} \\times 0.30 = 0.12$."
+  - id: m3-ridge.lasso
+    type: choice
+    prompt: "You suspect only about 10 of 800 combos have real extra value. Which penalty fits that belief better?"
+    choices:
+      - text: "Lasso, because it can set most coefficients exactly to zero"
+        correct: true
+      - text: "Ridge, because it shrinks everything"
+        feedback: "Ridge shrinks but never zeroes. It suits \"many small effects\"; lasso suits \"a few real ones\"."
+      - text: "No penalty, because 800 columns is fine with enough data"
+        feedback: "Most combos have 1–2 sales. Unpenalized, those coefficients are mostly noise."
+  - id: m3-ridge.choose
+    type: explain
+    prompt: "Why must λ be chosen on a validation window and not on the final test period?"
+    model_answer: |
+      Picking the λ that scores best on the test set uses the test set to make a modeling decision, so the reported test error is the **best of many tries** and is biased low. The test period has to stay untouched until the very end to give an honest estimate. Use an earlier validation window (also split by time) to choose λ.

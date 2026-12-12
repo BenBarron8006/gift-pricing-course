@@ -1,0 +1,82 @@
+title: Walk-forward flags, then check who got them
+intro: |
+  For each listing day in the sample (the last 21 days), fit on recent sales, re-level, calibrate, and flag. The loop is written for you; fill in the re-level, the conformal $q$, and the flag rule.
+predict: "What share of all listings will get flagged? Of the flagged ones, what share sold within one hour of being listed?"
+starter: |
+  from sklearn.linear_model import Ridge
+
+  c = "Lantern Cat"
+  g = sales[sales.collection == c].copy()
+  L = listings[listings.collection == c].copy()
+  t0 = g.ts.min().normalize()
+  g["day"] = (g.ts - t0).dt.days
+  L["day"] = (L.listed_at - t0).dt.days
+  y = np.log(g.price_gram).to_numpy()
+
+  def features(df):
+      return pd.concat([pd.get_dummies(df[["model", "backdrop", "symbol"]], dtype=float),
+                        (df.mint < 100).astype(float).rename("m100"),
+                        ((df.mint >= 100) & (df.mint < 1000)).astype(float).rename("m1000")], axis=1)
+  Xall = features(pd.concat([g, L])).to_numpy()      # same columns for sales and listings
+  Xs, Xl = Xall[:len(g)], Xall[len(g):]
+
+  flagged = np.zeros(len(L), bool)
+  for d in sorted(L.day.unique()):
+      fit = ((g.day >= d - 16) & (g.day < d - 2)).to_numpy()
+      cal = ((g.day >= d - 2) & (g.day < d)).to_numpy()
+      today = (L.day == d).to_numpy()
+      if cal.sum() < 20 or today.sum() == 0:
+          continue
+      m = Ridge(alpha=3).fit(Xs[fit], y[fit])
+      r = y[cal] - m.predict(Xs[cal])
+      level = None    # TODO: median of r
+      q = None        # TODO: conformal 90% q from the scores |r - level|
+      if q is None:
+          continue
+      y_hat = m.predict(Xl[today]) + level
+      flagged[today] = None   # TODO: log(list price) < y_hat - q
+
+  L["flag"] = flagged
+  L["sold_1h"] = (L.sold_at - L.listed_at) < pd.Timedelta(hours=1)
+  print(f"listings: {len(L)}, flagged: {L.flag.sum()} ({L.flag.mean():.1%})")
+  if L.flag.any():
+      print(f"sold within 1 hour: flagged {L.sold_1h[L.flag].mean():.0%}, all listings {L.sold_1h.mean():.0%}")
+check: |
+  check(L.flag.sum() > 0, "some listings flagged")
+  check(L.flag.mean() < 0.15, "flags are rare (under 15% of listings), as the lower edge of a 90% PI should make them")
+  check(L.flag.any() and L.sold_1h[L.flag].mean() > 3 * L.sold_1h.mean(), "flagged listings sell within an hour far more often than average")
+solution: |
+  from sklearn.linear_model import Ridge
+  c = "Lantern Cat"
+  g = sales[sales.collection == c].copy()
+  L = listings[listings.collection == c].copy()
+  t0 = g.ts.min().normalize()
+  g["day"] = (g.ts - t0).dt.days
+  L["day"] = (L.listed_at - t0).dt.days
+  y = np.log(g.price_gram).to_numpy()
+  def features(df):
+      return pd.concat([pd.get_dummies(df[["model", "backdrop", "symbol"]], dtype=float),
+                        (df.mint < 100).astype(float).rename("m100"),
+                        ((df.mint >= 100) & (df.mint < 1000)).astype(float).rename("m1000")], axis=1)
+  Xall = features(pd.concat([g, L])).to_numpy()
+  Xs, Xl = Xall[:len(g)], Xall[len(g):]
+  flagged = np.zeros(len(L), bool)
+  for d in sorted(L.day.unique()):
+      fit = ((g.day >= d - 16) & (g.day < d - 2)).to_numpy()
+      cal = ((g.day >= d - 2) & (g.day < d)).to_numpy()
+      today = (L.day == d).to_numpy()
+      if cal.sum() < 20 or today.sum() == 0:
+          continue
+      m = Ridge(alpha=3).fit(Xs[fit], y[fit])
+      r = y[cal] - m.predict(Xs[cal])
+      level = np.median(r)
+      s = np.sort(np.abs(r - level))
+      q = s[min(len(s), int(np.ceil((len(s) + 1) * 0.9))) - 1]
+      y_hat = m.predict(Xl[today]) + level
+      flagged[today] = np.log(L.list_price_gram.to_numpy()[today]) < y_hat - q
+  L["flag"] = flagged
+  L["sold_1h"] = (L.sold_at - L.listed_at) < pd.Timedelta(hours=1)
+  print(f"listings: {len(L)}, flagged: {L.flag.sum()} ({L.flag.mean():.1%})")
+  print(f"sold within 1 hour: flagged {L.sold_1h[L.flag].mean():.0%}, all listings {L.sold_1h.mean():.0%}")
+debrief: |
+  A few percent of listings get flagged, and most of those were gone within the hour. In this synthetic market, deeply underpriced listings are sniped within minutes on purpose, because that's what real traders report. Your edge, if any, is in the flags that survive, or in pricing thin items better than the bots do (Module 4). On your own data, the milestone asks for exactly these two numbers.

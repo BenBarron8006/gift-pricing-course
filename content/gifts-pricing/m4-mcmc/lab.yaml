@@ -1,0 +1,82 @@
+title: A Metropolis sampler for τ, then premiums with honest uncertainty
+intro: |
+  A collection-sized problem: 40 backdrops, true $\tau = 0.2$, $\sigma = 0.25$. Sample $\log\tau$ with Metropolis using 4.3's marginal likelihood and a half-normal(0.5) prior, then draw every premium given each τ.
+predict: "What will the 90% credible interval for τ look like with 40 backdrops: tight (±0.02) or wide (±0.1)?"
+starter: |
+  rng = np.random.default_rng(7)
+  J, sigma, tau_true = 40, 0.25, 0.2
+  theta = rng.normal(0, tau_true, J)
+  n = np.maximum(1, (60 / np.arange(1, J + 1) ** 0.9).astype(int))
+  rbar = theta + rng.normal(0, sigma / np.sqrt(n))
+
+  def log_post(log_tau):
+      tau = np.exp(log_tau)
+      v = tau**2 + sigma**2 / n
+      loglik = np.sum(-0.5 * np.log(v) - rbar**2 / (2 * v))
+      log_prior = -0.5 * (tau / 0.5) ** 2      # half-normal(0.5), up to a constant
+      return loglik + log_prior + log_tau      # + log_tau: Jacobian for sampling log(tau)
+
+  steps, step_size = 20_000, 0.4
+  x, lp = np.log(0.3), log_post(np.log(0.3))
+  draws, accepted = np.empty(steps), 0
+  for i in range(steps):
+      prop = None     # TODO: x plus step_size times a standard normal draw
+      if prop is None:
+          break
+      lp_prop = log_post(prop)
+      if None:        # TODO: accept if log(uniform) < lp_prop - lp
+          x, lp = prop, lp_prop
+          accepted += 1
+      draws[i] = x
+  tau_draws = np.exp(draws[2000:]) if accepted else None
+  if tau_draws is not None:
+      print("acceptance:", round(accepted / steps, 3))
+      print("tau: median", round(np.median(tau_draws), 3), " 90% interval", np.percentile(tau_draws, [5, 95]).round(3))
+      # Premiums: one theta draw per tau draw
+      B = n / (n + sigma**2 / tau_draws[:, None] ** 2)
+      th = B * rbar + np.sqrt(B * sigma**2 / n) * rng.standard_normal(B.shape)
+      j = int(np.argmin(n))
+      print(f"thinnest backdrop (n={n[j]}): raw {rbar[j]:.3f}, posterior mean {th[:, j].mean():.3f}, true {theta[j]:.3f}")
+      fig, ax = plt.subplots(1, 2, figsize=(9, 3.2))
+      ax[0].plot(tau_draws[:2000]); ax[0].set_title("trace of tau")
+      ax[1].hist(tau_draws, bins=60); ax[1].axvline(tau_true, color="r"); ax[1].set_title("posterior of tau")
+      plt.show()
+check: |
+  check(tau_draws is not None, "the chain ran")
+  check(tau_draws is not None and 0.2 < accepted / steps < 0.8, "acceptance rate between 20% and 80%")
+  check(tau_draws is not None and 0.1 < np.median(tau_draws) < 0.35, "posterior median of tau is in a plausible range around 0.2")
+solution: |
+  rng = np.random.default_rng(7)
+  J, sigma, tau_true = 40, 0.25, 0.2
+  theta = rng.normal(0, tau_true, J)
+  n = np.maximum(1, (60 / np.arange(1, J + 1) ** 0.9).astype(int))
+  rbar = theta + rng.normal(0, sigma / np.sqrt(n))
+  def log_post(log_tau):
+      tau = np.exp(log_tau)
+      v = tau**2 + sigma**2 / n
+      loglik = np.sum(-0.5 * np.log(v) - rbar**2 / (2 * v))
+      log_prior = -0.5 * (tau / 0.5) ** 2
+      return loglik + log_prior + log_tau
+  steps, step_size = 20_000, 0.4
+  x, lp = np.log(0.3), log_post(np.log(0.3))
+  draws, accepted = np.empty(steps), 0
+  for i in range(steps):
+      prop = x + step_size * rng.standard_normal()
+      lp_prop = log_post(prop)
+      if np.log(rng.uniform()) < lp_prop - lp:
+          x, lp = prop, lp_prop
+          accepted += 1
+      draws[i] = x
+  tau_draws = np.exp(draws[2000:])
+  print("acceptance:", round(accepted / steps, 3))
+  print("tau: median", round(np.median(tau_draws), 3), " 90% interval", np.percentile(tau_draws, [5, 95]).round(3))
+  B = n / (n + sigma**2 / tau_draws[:, None] ** 2)
+  th = B * rbar + np.sqrt(B * sigma**2 / n) * rng.standard_normal(B.shape)
+  j = int(np.argmin(n))
+  print(f"thinnest backdrop (n={n[j]}): raw {rbar[j]:.3f}, posterior mean {th[:, j].mean():.3f}, true {theta[j]:.3f}")
+  fig, ax = plt.subplots(1, 2, figsize=(9, 3.2))
+  ax[0].plot(tau_draws[:2000]); ax[0].set_title("trace of tau")
+  ax[1].hist(tau_draws, bins=60); ax[1].axvline(tau_true, color="r"); ax[1].set_title("posterior of tau")
+  plt.show()
+debrief: |
+  With 40 backdrops, τ's credible interval is wide, which is the honest answer, and empirical Bayes would have hidden it. The trace plot should look like a fuzzy caterpillar with no long trends; if it drifts, the chain hasn't mixed. The thinnest backdrop's posterior mean sits between its raw average and 0. Now do the same in PyMC on your repo and compare.

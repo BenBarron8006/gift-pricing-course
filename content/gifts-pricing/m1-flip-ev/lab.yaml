@@ -1,0 +1,48 @@
+title: Simulate one flip 100,000 times
+intro: |
+  Buy at 12 Gram, resale log-normal with median 14 and σ = 0.25, hold 3 days. Simulate the Gram profit, then add real Gram/USD moves drawn from the data's own history.
+predict: "Is the chance of losing money higher in Gram or in dollars? Why?"
+starter: |
+  rng = np.random.default_rng(1)
+  B, M, sigma, N = 12.0, 14.0, 0.25, 100_000
+
+  S = M * np.exp(sigma * rng.standard_normal(N))     # simulated resale prices
+  profit_gram = None      # TODO: what you receive after FEE, minus what you paid
+  ev_gram = None          # TODO: average of profit_gram
+  p_loss_gram = None      # TODO: share of simulations with profit_gram < 0
+
+  # Gram/USD: 3-day log-returns from the data's daily rate
+  g = sales.groupby(sales.ts.dt.date)["gram_usd"].first()
+  r3 = np.log(g).diff(3).dropna().to_numpy()
+  fx = np.exp(rng.choice(r3, N))                    # (Gram/USD at sale) / (Gram/USD at buy)
+  # Dollar profit per $1 of Gram price at the buy: received * fx - paid
+  profit_usd = None       # TODO
+  p_loss_usd = None       # TODO
+
+  print("EV (Gram):", ev_gram)
+  print("P(loss) Gram:", p_loss_gram, "  P(loss) USD:", p_loss_usd)
+check: |
+  _ok = profit_gram is not None and profit_usd is not None
+  check(_ok and abs(ev_gram - (0.98 * 14 * np.exp(0.25**2 / 2) - 12)) < 0.05, "EV matches the formula (about 2.15 Gram)")
+  check(_ok and abs(p_loss_gram - 0.296) < 0.01, "P(loss) in Gram is about 0.30")
+  check(_ok and np.allclose(profit_usd, S * (1 - FEE) * fx - B), "dollar profit = received x fx - paid")
+  check(_ok and p_loss_usd > p_loss_gram, "currency risk raises the loss probability")
+solution: |
+  rng = np.random.default_rng(1)
+  B, M, sigma, N = 12.0, 14.0, 0.25, 100_000
+  S = M * np.exp(sigma * rng.standard_normal(N))
+  profit_gram = S * (1 - FEE) - B
+  ev_gram = profit_gram.mean()
+  p_loss_gram = (profit_gram < 0).mean()
+  g = sales.groupby(sales.ts.dt.date)["gram_usd"].first()
+  r3 = np.log(g).diff(3).dropna().to_numpy()
+  fx = np.exp(rng.choice(r3, N))
+  profit_usd = S * (1 - FEE) * fx - B
+  p_loss_usd = (profit_usd < 0).mean()
+  print("EV (Gram):", round(ev_gram, 3))
+  print("P(loss) Gram:", round(p_loss_gram, 3), "  P(loss) USD:", round(p_loss_usd, 3))
+  plt.hist(profit_gram, bins=80, alpha=.6, label="Gram")
+  plt.hist(profit_usd, bins=80, alpha=.6, label="USD (per $1/Gram)")
+  plt.axvline(0, color="k"); plt.legend(); plt.show()
+debrief: |
+  The dollar distribution is wider: Gram/USD adds its own variance (skill 1.3: variances add). In this sample Gram also drifted down, which shifts the dollar results left. On real data, compute `r3` from your own logged Gram/USD.

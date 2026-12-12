@@ -1,0 +1,80 @@
+title: Recover a hidden τ, then estimate it on the sample market
+intro: |
+  Part 1: simulate 400 backdrops with $\tau = 0.2$, hide it, and estimate it two ways. Part 2: estimate $\sigma$ and $\tau$ for Lantern Cat's backdrops from a week of Module 3-style residuals.
+predict: "Which will be closer to the true 0.2: the sd of the raw averages, the method-of-moments estimate, or the marginal-likelihood estimate?"
+starter: |
+  rng = np.random.default_rng(6)
+  J, sigma, tau_true = 400, 0.25, 0.2
+  theta = rng.normal(0, tau_true, J)
+  n = np.maximum(1, (200 / np.arange(1, J + 1) ** 0.9).astype(int))
+  rbar = theta + rng.normal(0, sigma / np.sqrt(n))
+
+  naive = rbar.std()
+  tau_mom = None   # TODO: sqrt(max(0, var(rbar) - mean(sigma^2 / n)))
+
+  taus = np.linspace(0.01, 0.6, 600)
+  def marginal_loglik(tau, rbar, n, sigma, mu=0.0):
+      v = tau**2 + sigma**2 / n
+      return None  # TODO: sum of -0.5*log(v) - (rbar - mu)^2 / (2 v)
+  ll = [marginal_loglik(t, rbar, n, sigma) for t in taus]
+  tau_ml = taus[int(np.argmax(ll))] if ll[0] is not None else None
+  print("sd of raw averages:", round(naive, 3), " MoM:", tau_mom, " marginal ML:", tau_ml, " (true 0.2)")
+
+  # ---- Part 2: the sample market (works on your data too) ----
+  g = sales[sales.collection == "Lantern Cat"].copy()
+  g["day"] = (g.ts - g.ts.min().normalize()).dt.days
+  X = pd.concat([pd.get_dummies(g[["model", "symbol"]], dtype=float),
+                 pd.get_dummies(g.day.astype(str), prefix="d", dtype=float),
+                 (g.mint < 100).astype(float).rename("m100")], axis=1).to_numpy()
+  y = np.log(g.price_gram).to_numpy()
+  g["r"] = y - X @ np.linalg.lstsq(X, y, rcond=None)[0]       # residual after everything but backdrop
+  wk = g[g.day < 7]
+  st = wk.groupby("backdrop").r.agg(["mean", "size"])
+  dev = wk.r - wk.backdrop.map(st["mean"])
+  sigma_hat = np.sqrt((dev**2).sum() / (len(wk) - len(st)))   # within-backdrop noise
+  if ll[0] is not None:
+      mu_hat = np.average(st["mean"], weights=st["size"])
+      ll2 = [marginal_loglik(t, st["mean"].to_numpy(), st["size"].to_numpy(), sigma_hat, mu_hat) for t in taus]
+      tau_hat = taus[int(np.argmax(ll2))]
+      print(f"Lantern Cat, first week: sigma_hat={sigma_hat:.3f}, tau_hat={tau_hat:.3f}, ridge lambda = {sigma_hat**2 / tau_hat**2:.2f}")
+      if truth:
+          print("true sd of Lantern Cat backdrop premiums:", round(pd.Series(truth["collections"]["Lantern Cat"]["backdrop"]).std(), 3))
+check: |
+  check(tau_mom is not None and abs(tau_mom - np.sqrt(max(0, rbar.var() - np.mean(sigma**2 / n)))) < 1e-9, "method of moments")
+  check(tau_ml is not None and abs(tau_ml - tau_true) < 0.03, "marginal ML lands within 0.03 of the true tau")
+  check(tau_ml is not None and abs(tau_ml - tau_true) < abs(naive - tau_true), "marginal ML beats the naive sd")
+solution: |
+  rng = np.random.default_rng(6)
+  J, sigma, tau_true = 400, 0.25, 0.2
+  theta = rng.normal(0, tau_true, J)
+  n = np.maximum(1, (200 / np.arange(1, J + 1) ** 0.9).astype(int))
+  rbar = theta + rng.normal(0, sigma / np.sqrt(n))
+  naive = rbar.std()
+  tau_mom = np.sqrt(max(0, rbar.var() - np.mean(sigma**2 / n)))
+  taus = np.linspace(0.01, 0.6, 600)
+  def marginal_loglik(tau, rbar, n, sigma, mu=0.0):
+      v = tau**2 + sigma**2 / n
+      return np.sum(-0.5 * np.log(v) - (rbar - mu) ** 2 / (2 * v))
+  ll = [marginal_loglik(t, rbar, n, sigma) for t in taus]
+  tau_ml = taus[int(np.argmax(ll))]
+  print("sd of raw averages:", round(naive, 3), " MoM:", round(tau_mom, 3), " marginal ML:", round(tau_ml, 3), " (true 0.2)")
+  g = sales[sales.collection == "Lantern Cat"].copy()
+  g["day"] = (g.ts - g.ts.min().normalize()).dt.days
+  X = pd.concat([pd.get_dummies(g[["model", "symbol"]], dtype=float),
+                 pd.get_dummies(g.day.astype(str), prefix="d", dtype=float),
+                 (g.mint < 100).astype(float).rename("m100")], axis=1).to_numpy()
+  y = np.log(g.price_gram).to_numpy()
+  g["r"] = y - X @ np.linalg.lstsq(X, y, rcond=None)[0]
+  wk = g[g.day < 7]
+  st = wk.groupby("backdrop").r.agg(["mean", "size"])
+  dev = wk.r - wk.backdrop.map(st["mean"])
+  sigma_hat = np.sqrt((dev**2).sum() / (len(wk) - len(st)))
+  mu_hat = np.average(st["mean"], weights=st["size"])
+  ll2 = [marginal_loglik(t, st["mean"].to_numpy(), st["size"].to_numpy(), sigma_hat, mu_hat) for t in taus]
+  tau_hat = taus[int(np.argmax(ll2))]
+  print(f"Lantern Cat, first week: sigma_hat={sigma_hat:.3f}, tau_hat={tau_hat:.3f}, ridge lambda = {sigma_hat**2 / tau_hat**2:.2f}")
+  if truth:
+      print("true sd of Lantern Cat backdrop premiums:", round(pd.Series(truth["collections"]["Lantern Cat"]["backdrop"]).std(), 3))
+  plt.plot(taus, ll2); plt.axvline(tau_hat, color="r"); plt.xlabel("tau"); plt.title("marginal log-likelihood, Lantern Cat"); plt.show()
+debrief: |
+  The raw sd overstates τ; both corrections land near 0.2, marginal ML closer. On the sample market, one week of data gives a τ̂ in the right neighborhood, and a ridge λ of only about 1–2: backdrops matter enough here that thin ones should keep a good share of their own signal. Look at how flat the likelihood curve is: τ is uncertain with ~40 backdrops. That's why 4.4 samples it.

@@ -1,0 +1,7 @@
+id: m2-conformal
+title: "2.5 Split conformal prediction and checking coverage"
+est_minutes: 90
+kind: concept
+prereqs: [m2-order-statistics]
+sources:
+  - {label: "Angelopoulos & Bates, sections 1–2", url: "https://arxiv.org/abs/2107.07511"}

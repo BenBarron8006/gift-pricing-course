@@ -1,0 +1,7 @@
+id: m3-time-split-cv
+title: "3.3 Honest error: cross-validation split by time"
+est_minutes: 75
+kind: concept
+prereqs: [m3-categorical-features]
+sources:
+  - {label: "ISLP chapter 5", url: "https://statlearning.com"}

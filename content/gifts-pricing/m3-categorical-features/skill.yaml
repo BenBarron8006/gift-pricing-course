@@ -1,0 +1,8 @@
+id: m3-categorical-features
+title: "3.2 Attributes as features: dummies, mint, and the market"
+est_minutes: 90
+kind: concept
+prereqs: [m3-log-linear]
+sources:
+  - {label: "ISLP section 3.3", url: "https://statlearning.com"}
+  - {label: "Tariq 2025, Pixels to Prices", url: "https://arxiv.org/html/2509.24879v3"}

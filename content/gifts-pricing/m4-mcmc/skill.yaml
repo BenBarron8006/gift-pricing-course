@@ -1,0 +1,8 @@
+id: m4-mcmc
+title: "4.4 Sampling a posterior: Metropolis by hand"
+est_minutes: 100
+kind: concept
+prereqs: [m4-estimating-tau]
+sources:
+  - {label: "Statistical Rethinking lectures 7 and 13", url: "https://github.com/rmcelreath/stat_rethinking_2025"}
+  - {label: "PyMC documentation", url: "https://www.pymc.io/projects/docs/en/stable/learn.html"}

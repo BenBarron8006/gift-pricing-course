@@ -1,0 +1,11 @@
+Code (js/, css/, tools/, index.html): Apache License 2.0
+https://www.apache.org/licenses/LICENSE-2.0
+
+Course content (content/, data/): Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Vendored third-party code keeps its own license:
+- vendor/marked.esm.js: MIT (vendor/marked-LICENSE)
+- vendor/katex/: MIT (vendor/katex/LICENSE)
+
+Copyright 2026 BenBarron8006

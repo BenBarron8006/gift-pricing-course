@@ -1,0 +1,27 @@
+items:
+  - id: m3-time-split-cv.why
+    type: choice
+    prompt: "Random 5-fold CV gives RMSE 0.25; training on days 1–45 and testing on 46–60 gives 0.34. Which do you report as the model's expected error when trading?"
+    choices:
+      - text: "0.34"
+        correct: true
+        feedback: "It's the only one that mimics trading: fit on the past, predict the future."
+      - text: "0.25"
+        feedback: "Random folds let the model learn from sales near the test sales in time, information you won't have live."
+      - text: "Their average, about 0.30"
+        feedback: "Averaging a leaky number with an honest one is still leaky."
+  - id: m3-time-split-cv.rmse
+    type: numeric
+    prompt: "Errors (log scale) on four test sales: 0.1, −0.3, 0.2, −0.2. What is the RMSE?"
+    answer:
+      value: 0.2121
+      tol: 0.002
+      misconceptions:
+        - {value: 0.2, tol: 0.001, feedback: "That's the mean absolute error. RMSE squares first: $\\sqrt{(0.01 + 0.09 + 0.04 + 0.04)/4}$."}
+        - {value: 0.045, tol: 0.001, feedback: "That's the mean squared error. Take the square root."}
+    explanation: "$\\sqrt{0.18/4} = \\sqrt{0.045} = 0.212$."
+  - id: m3-time-split-cv.gap
+    type: explain
+    prompt: "What does the gap between random-split error and time-split error measure, and why is it useful on its own?"
+    model_answer: |
+      It measures **drift plus leakage**: how much worse the model does on genuinely future data, mostly because the market level and mix move over time. Useful because it tells you **how fast your model goes stale**, so how often to refit, and it's an early warning that you need a time component (Module 5's index).

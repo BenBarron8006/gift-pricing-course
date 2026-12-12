@@ -1,0 +1,7 @@
+id: m4-posterior-predictive
+title: "4.5 Posterior predictive intervals for thin items"
+est_minutes: 100
+kind: application
+prereqs: [m4-mcmc, m3-flag-listings]
+sources:
+  - {label: "Statistical Rethinking lecture 13", url: "https://github.com/rmcelreath/stat_rethinking_2025"}

@@ -1,0 +1,115 @@
+"""Validate the course content and compile it into content/bundle.json.
+
+Layout (follows StudyQuest D5 section 4: one folder per skill):
+
+  content/<course>/course.yaml          modules, sprint plan, self-tests, site text
+  content/<course>/<skill-id>/
+      skill.yaml      id, title, est_minutes, prereqs, sources
+      lesson.md       explanation + worked examples
+      items.yaml      check questions; answer specs and misconceptions inline
+      lab.yaml        predict prompt, starter, check, solution, debrief (optional)
+      generator.js    seeded question generators referenced from items.yaml (optional)
+
+Run:  python tools/build_content.py [course-id]
+"""
+import json
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+TYPES = {"numeric", "choice", "explain"}
+
+
+def fail(msg):
+    print("ERROR:", msg)
+    sys.exit(1)
+
+
+def load_yaml(p):
+    with open(p, encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def check_item(it, where):
+    if "id" not in it:
+        fail(f"{where}: item without id")
+    if it.get("generator"):
+        return
+    t = it.get("type")
+    if t not in TYPES:
+        fail(f"{where} {it['id']}: type must be one of {TYPES}")
+    if not it.get("prompt"):
+        fail(f"{where} {it['id']}: missing prompt")
+    if t == "numeric":
+        a = it.get("answer") or {}
+        if "value" not in a:
+            fail(f"{where} {it['id']}: numeric item needs answer.value")
+        tol = a.get("tol", abs(a["value"]) * a.get("rel", 0.01))
+        for m in a.get("misconceptions", []):
+            if abs(m["value"] - a["value"]) <= tol:
+                fail(f"{where} {it['id']}: misconception {m['value']} is inside the answer tolerance")
+            if not m.get("feedback"):
+                fail(f"{where} {it['id']}: misconception without feedback")
+    if t == "choice":
+        ch = it.get("choices") or []
+        if sum(1 for c in ch if c.get("correct")) != 1:
+            fail(f"{where} {it['id']}: choice item needs exactly one correct choice")
+        for c in ch:
+            if not c.get("correct") and not c.get("feedback"):
+                fail(f"{where} {it['id']}: wrong choice '{c['text'][:30]}' needs feedback")
+    if t == "explain" and not it.get("model_answer"):
+        fail(f"{where} {it['id']}: explain item needs model_answer")
+
+
+def main():
+    course_id = sys.argv[1] if len(sys.argv) > 1 else "gifts-pricing"
+    cdir = ROOT / "content" / course_id
+    course = load_yaml(cdir / "course.yaml")
+    course["course_id"] = course_id
+    skills, seen_items = {}, set()
+    for m in course["modules"]:
+        for q in m.get("selftest", []):
+            if not q.get("prompt") or not q.get("model_answer"):
+                fail(f"module {m['id']}: self-test question needs prompt and model_answer")
+        for sid in m["skills"]:
+            sd = cdir / sid
+            if not sd.is_dir():
+                fail(f"module {m['id']}: no folder for skill {sid}")
+            meta = load_yaml(sd / "skill.yaml")
+            if meta.get("id") != sid:
+                fail(f"{sid}: skill.yaml id mismatch")
+            meta["lesson"] = (sd / "lesson.md").read_text(encoding="utf-8")
+            items = load_yaml(sd / "items.yaml").get("items", []) if (sd / "items.yaml").exists() else []
+            for it in items:
+                check_item(it, sid)
+                if it["id"] in seen_items:
+                    fail(f"duplicate item id {it['id']}")
+                seen_items.add(it["id"])
+                if it.get("generator"):
+                    gp = sd / it["generator"]
+                    if not gp.exists():
+                        fail(f"{sid}: missing {it['generator']}")
+                    it["generator"] = str(gp.relative_to(ROOT)).replace("\\", "/")
+            meta["items"] = items
+            if (sd / "lab.yaml").exists():
+                lab = load_yaml(sd / "lab.yaml")
+                for k in ("title", "predict", "starter", "check", "solution"):
+                    if not lab.get(k):
+                        fail(f"{sid}: lab.yaml missing {k}")
+                meta["lab"] = lab
+            for p in meta.get("prereqs", []):
+                if p not in skills:
+                    fail(f"{sid}: prereq {p} must come earlier in the course")
+            skills[sid] = meta
+    course["skills"] = skills
+    out = ROOT / "content" / "bundle.json"
+    out.write_text(json.dumps(course, ensure_ascii=False, indent=1), encoding="utf-8")
+    n_items = sum(len(s["items"]) for s in skills.values())
+    n_labs = sum(1 for s in skills.values() if "lab" in s)
+    print(f"OK: {len(course['modules'])} modules, {len(skills)} skills, {n_items} items, {n_labs} labs -> {out.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

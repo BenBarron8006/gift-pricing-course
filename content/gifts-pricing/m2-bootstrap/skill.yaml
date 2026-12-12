@@ -1,0 +1,7 @@
+id: m2-bootstrap
+title: "2.4 The bootstrap: what it does and doesn't tell you"
+est_minutes: 60
+kind: concept
+prereqs: [m2-order-statistics]
+sources:
+  - {label: "MIT 18.05 class 24 (bootstrap)", url: "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/"}

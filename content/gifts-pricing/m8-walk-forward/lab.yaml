@@ -1,0 +1,63 @@
+title: The same model, honestly and with a leak
+intro: |
+  Predict each Velvet Rose sale on days 30–59 two ways: walk-forward (fit on days d−16 to d−3, re-level on the last 2 days) and leaked (one model with day dummies fit on all 60 days, including day $d$ itself).
+predict: "How much lower will the leaked RMSE be than the walk-forward RMSE?"
+starter: |
+  from sklearn.linear_model import Ridge
+  g = sales[sales.collection == "Velvet Rose"].copy()
+  g["day"] = (g.ts - g.ts.min().normalize()).dt.days
+  y = np.log(g.price_gram).to_numpy()
+  F = pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
+                 (g.mint < 100).astype(float).rename("m100")], axis=1).to_numpy()
+  day = g.day.to_numpy()
+
+  # Walk-forward
+  wf_err = []
+  for d in range(30, 60):
+      fit, cal, today = (day >= d - 16) & (day < d - 2), (day >= d - 2) & (day < d), day == d
+      m = Ridge(alpha=3).fit(F[fit], y[fit])
+      level = np.median(y[cal] - m.predict(F[cal]))
+      pred = None    # TODO: m's prediction for today's sales, plus level
+      if pred is None:
+          break
+      wf_err.extend(y[today] - pred)
+  wf_rmse = np.sqrt(np.mean(np.square(wf_err))) if wf_err else None
+
+  # Leaked: one fit on everything, with a dummy for every day
+  D = pd.get_dummies(g.day.astype(str), prefix="d", dtype=float).to_numpy()
+  FD = np.c_[F, D]
+  leak = Ridge(alpha=3).fit(FD, y)
+  test = day >= 30
+  leak_rmse = np.sqrt(np.mean((y[test] - leak.predict(FD[test])) ** 2))
+
+  print("walk-forward RMSE:", wf_rmse)
+  print("leaked RMSE:      ", leak_rmse)
+check: |
+  check(wf_rmse is not None and len(wf_err) == int((day >= 30).sum()), "every test sale predicted walk-forward")
+  check(wf_rmse is not None and leak_rmse < wf_rmse, "the leaked model looks better")
+  check(wf_rmse is not None and 0.2 < wf_rmse < 0.45, "walk-forward error is in the same range as 3.3's time split")
+solution: |
+  from sklearn.linear_model import Ridge
+  g = sales[sales.collection == "Velvet Rose"].copy()
+  g["day"] = (g.ts - g.ts.min().normalize()).dt.days
+  y = np.log(g.price_gram).to_numpy()
+  F = pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
+                 (g.mint < 100).astype(float).rename("m100")], axis=1).to_numpy()
+  day = g.day.to_numpy()
+  wf_err = []
+  for d in range(30, 60):
+      fit, cal, today = (day >= d - 16) & (day < d - 2), (day >= d - 2) & (day < d), day == d
+      m = Ridge(alpha=3).fit(F[fit], y[fit])
+      level = np.median(y[cal] - m.predict(F[cal]))
+      pred = m.predict(F[today]) + level
+      wf_err.extend(y[today] - pred)
+  wf_rmse = np.sqrt(np.mean(np.square(wf_err)))
+  D = pd.get_dummies(g.day.astype(str), prefix="d", dtype=float).to_numpy()
+  FD = np.c_[F, D]
+  leak = Ridge(alpha=3).fit(FD, y)
+  test = day >= 30
+  leak_rmse = np.sqrt(np.mean((y[test] - leak.predict(FD[test])) ** 2))
+  print("walk-forward RMSE:", round(wf_rmse, 3))
+  print("leaked RMSE:      ", round(leak_rmse, 3))
+debrief: |
+  The leaked model is noticeably "better", and every bit of the difference is information you won't have when trading: the day dummy for day $d$ is estimated from day $d$'s own sales. The walk-forward number is the one to plan with.

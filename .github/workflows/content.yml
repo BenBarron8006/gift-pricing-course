@@ -1,0 +1,15 @@
+name: content
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml numpy pandas matplotlib scikit-learn
+      - run: python tools/build_content.py
+      - name: bundle.json is up to date
+        run: git diff --exit-code content/bundle.json
+      - run: python tools/test_labs.py

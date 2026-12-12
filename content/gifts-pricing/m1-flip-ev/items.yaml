@@ -1,0 +1,17 @@
+items:
+  - id: m1-flip-ev.break-even
+    generator: generator.js
+    export: breakEven
+  - id: m1-flip-ev.dollar-pnl
+    generator: generator.js
+    export: dollarPnl
+  - id: m1-flip-ev.positive-ev-loss
+    type: choice
+    prompt: "A flip has expected profit +2 Gram and a 30% chance of losing. Which is true?"
+    choices:
+      - text: "Over many independent flips like it you expect to make money, but any single one loses 3 times in 10."
+        correct: true
+      - text: "It's a bad trade, since a 30% loss rate is too high."
+        feedback: "Loss rate alone doesn't decide it. Expected value does, if you can repeat the trade many times and survive the bad runs."
+      - text: "You'll make about 2 Gram on each flip."
+        feedback: "2 Gram is the long-run average. Individual flips scatter widely around it."

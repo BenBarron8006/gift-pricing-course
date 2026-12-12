@@ -1,0 +1,25 @@
+items:
+  - id: m8-costs-and-fills.fill
+    type: numeric
+    prompt: "A flagged listing sells 12 minutes after it appears. Your logger polls every hour at a random offset, so your delay is uniform on 0–60 minutes. What's the probability you see it in time to buy it? (Decimal.)"
+    answer:
+      value: 0.2
+      tol: 0.005
+      misconceptions:
+        - {value: 0.8, tol: 0.005, feedback: "That's the chance you *miss* it: you need your delay to be under 12 of the 60 minutes."}
+    explanation: "$P(\\text{delay} < 12) = 12/60 = 0.2$."
+  - id: m8-costs-and-fills.lemons
+    type: choice
+    prompt: "You poll less often, and the average return on the flags you actually fill goes *down*, not just the number of fills. Why?"
+    choices:
+      - text: "Adverse selection: slower polling loses the genuine bargains to faster bots and leaves the hidden lemons."
+        correct: true
+      - text: "Fees are higher when you trade less."
+        feedback: "The fee is a percent per sale, the same however often you poll."
+      - text: "Random noise: fewer trades means a noisier average."
+        feedback: "Noise moves the average either way. A consistent drop as you slow down is selection, not chance."
+  - id: m8-costs-and-fills.costs
+    type: explain
+    prompt: "Name three costs a naive backtest leaves out in this market."
+    model_answer: |
+      Any three of: the **2% fee**; **Gram/USD moves** during the hold; **missed fills** from polling delay and sniping; **adverse selection** (what you do get skews toward lemons); **resale at market, not model price**, after days of drift; capital tied up while waiting to sell.

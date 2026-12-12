@@ -1,0 +1,7 @@
+id: m1-log-scale
+title: "1.2 Skewed prices and the log scale"
+est_minutes: 75
+kind: concept
+prereqs: [m1-listings-vs-sales]
+sources:
+  - {label: "MIT 18.05 classes 2–5", url: "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/"}

@@ -1,0 +1,7 @@
+id: m2-ci-vs-pi
+title: "2.1 Confidence vs prediction intervals"
+est_minutes: 75
+kind: concept
+prereqs: [m1-spread-and-averages]
+sources:
+  - {label: "MIT 18.05 classes 22–23", url: "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/"}

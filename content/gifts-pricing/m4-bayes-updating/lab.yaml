@@ -1,0 +1,62 @@
+title: A posterior by brute force, checked against the formula
+intro: |
+  Compute the backdrop example's posterior on a grid (prior × likelihood, then normalize), and check it matches the conjugate formula. Then see how the posterior moves as the backdrop collects more sales.
+predict: "With 3 sales averaging +0.5, the posterior mean was 0.33. Where will it be with 30 sales averaging +0.5? With 300?"
+starter: |
+  sigma, tau, mu0 = 0.25, 0.2, 0.0
+  rng = np.random.default_rng(4)
+  r = 0.5 + sigma * rng.standard_normal(3)
+  r = r - r.mean() + 0.5                       # force the average to exactly 0.5
+
+  theta = np.linspace(-1, 1.5, 2501)
+  log_prior = -0.5 * ((theta - mu0) / tau) ** 2
+  log_lik = None        # TODO: sum over the sales of -0.5 * ((r_i - theta) / sigma)^2, for every theta
+  post = None           # TODO: exp(log_prior + log_lik), normalized to sum to 1 (subtract the max first)
+
+  def conjugate(n, rbar):
+      prec = None       # TODO: 1/tau^2 + n/sigma^2
+      mean = None       # TODO
+      return mean, (1 / np.sqrt(prec) if prec else None)
+
+  if post is not None:
+      grid_mean = (theta * post).sum()
+      grid_sd = np.sqrt(((theta - grid_mean) ** 2 * post).sum())
+      print("grid:      mean", round(grid_mean, 4), " sd", round(grid_sd, 4))
+      print("conjugate: ", conjugate(3, 0.5))
+      plt.plot(theta, post / post.max(), label="posterior")
+      plt.plot(theta, np.exp(log_prior), label="prior")
+      plt.plot(theta, np.exp(log_lik - log_lik.max()), label="likelihood")
+      plt.legend(); plt.xlabel("premium (log)"); plt.show()
+  for n in [3, 30, 300]:
+      print(n, "sales ->", conjugate(n, 0.5))
+check: |
+  _m, _s = (25 * 0 + 48 * 0.5) / 73, 1 / np.sqrt(73)
+  check(post is not None and abs((theta * post).sum() - _m) < 0.002, "grid posterior mean is about 0.329")
+  check(conjugate(3, 0.5)[0] is not None and abs(conjugate(3, 0.5)[0] - _m) < 1e-6 and abs(conjugate(3, 0.5)[1] - _s) < 1e-6, "conjugate formula matches")
+  check(conjugate(300, 0.5)[0] is not None and conjugate(300, 0.5)[0] > 0.49, "with 300 sales the data dominate")
+solution: |
+  sigma, tau, mu0 = 0.25, 0.2, 0.0
+  rng = np.random.default_rng(4)
+  r = 0.5 + sigma * rng.standard_normal(3)
+  r = r - r.mean() + 0.5
+  theta = np.linspace(-1, 1.5, 2501)
+  log_prior = -0.5 * ((theta - mu0) / tau) ** 2
+  log_lik = (-0.5 * ((r[:, None] - theta[None, :]) / sigma) ** 2).sum(axis=0)
+  lp = log_prior + log_lik
+  post = np.exp(lp - lp.max()); post /= post.sum()
+  def conjugate(n, rbar):
+      prec = 1 / tau**2 + n / sigma**2
+      mean = (mu0 / tau**2 + n * rbar / sigma**2) / prec
+      return mean, 1 / np.sqrt(prec)
+  grid_mean = (theta * post).sum()
+  grid_sd = np.sqrt(((theta - grid_mean) ** 2 * post).sum())
+  print("grid:      mean", round(grid_mean, 4), " sd", round(grid_sd, 4))
+  print("conjugate: ", conjugate(3, 0.5))
+  plt.plot(theta, post / post.max(), label="posterior")
+  plt.plot(theta, np.exp(log_prior), label="prior")
+  plt.plot(theta, np.exp(log_lik - log_lik.max()), label="likelihood")
+  plt.legend(); plt.xlabel("premium (log)"); plt.show()
+  for n in [3, 30, 300]:
+      print(n, "sales ->", conjugate(n, 0.5))
+debrief: |
+  The posterior sits between prior and likelihood, closer to whichever is narrower. With 30 sales it's at about 0.47, with 300 essentially at 0.5: the prior stops mattering once data are plentiful. That's the answer to self-test question 2.

@@ -1,0 +1,169 @@
+title: Pricing and trading thin digital markets
+subtitle: "Winter sprint: Modules 1–4 and 8. Learn it, apply it on a synthetic market with known answers, then on your own Telegram gift data."
+license: "Content CC BY 4.0, code Apache-2.0 (matches StudyQuest D5)."
+
+sprint:
+  - {from: 1, to: 2, label: "1. Data and distributions", goal: "Logger running (start it first; every later module needs history). Lab skills 1.1–1.4 done."}
+  - {from: 3, to: 7, label: "2. Next-sale intervals", goal: "Three 90% intervals per collection, coverage check scheduled. Day 7 is a light review day."}
+  - {from: 8, to: 11, label: "3. Hedonic regression", goal: "Time-split CV error recorded; underpriced listings flagged."}
+  - {from: 12, to: 16, label: "4. Bayesian shrinkage", goal: "Multilevel model beats Module 3 on thin combinations. Day 14 is a light review day."}
+  - {from: 17, to: 19, label: "8. Honest backtesting", goal: "Walk-forward backtest with fees, Gram/USD and fill delay."}
+  - {from: 20, to: 21, label: "Review", goal: "Closed-book self-tests on all five modules; paper trading switched on."}
+
+start_here: |
+  # How this site works
+
+  Each skill page follows the same loop the course doc uses, built on the project's pedagogy evidence base.
+
+  1. **Read the lesson.** Intuition first, then the formula, then a worked example on gift prices.
+  2. **Check yourself.** A few questions right away. Wrong answers that come from a known mistake get a specific explanation, not just "wrong".
+  3. **Lab.** Write a prediction *before* you run anything, then run Python in the browser. Labs run on a **synthetic market** whose true prices are known, so the checks can tell you whether your method actually recovered the truth. That's the sandbox half.
+  4. **Notes.** Two or three sentences in your own words.
+  5. **Mark done.** The skill's questions join the **Review** queue and come back after 1, 2, 4, 8 and 16 days. Misses come back tomorrow.
+
+  The real-life half is the **milestone** on each module page: the same method on your own logged gift data. Import your logger's CSVs on the **Data** page and every lab and the sandbox switch to your data (checks that need the known truth are skipped on real data, because real data has no answer key).
+
+  **Rules from the course doc:**
+
+  - Move on at about 80% on the module self-test. Stricter gates mostly add time without adding learning.
+  - Predict before you check.
+  - Keep one dataset the whole way. By the end it's your backtest data.
+  - No real money until the capstone gate.
+
+  **The external sources still matter.** Each module page lists what to read or watch (MIT 18.05, ISLP, Statistical Rethinking, the conformal and deflated-Sharpe papers). The lessons here are the gift-market version of those ideas plus the practice; they don't replace working the sources' own examples by hand.
+
+  **Python here** is Pyodide (CPython compiled to WebAssembly). The first run downloads about 30 MB and then it's cached. numpy, pandas, matplotlib, scipy, scikit-learn and statsmodels work. PyMC doesn't run in the browser, so Module 4 builds its sampler by hand here; use PyMC in your local repo for the milestone.
+
+  Everything you type and import stays in this browser. Use **Data → Export progress** to back up or move to your iPad.
+
+data_schema: |
+  ## CSV format for your own data
+
+  Your logger should write two files. Extra columns are fine and stay available in Python.
+
+  **sales.csv**, one row per completed sale. Required: `ts` (ISO time), `collection`, `model`, `backdrop`, `symbol`, `price_gram`. Recommended: `gift_id`, `mint`, `model_rarity`, `backdrop_rarity`, `symbol_rarity` (per mille, as Telegram shows them), `venue`, `gram_usd`.
+
+  **listings.csv**, one row per listing you saw. Required: `listed_at`, `collection`, `model`, `backdrop`, `symbol`, `list_price_gram`. Recommended: `listing_id`, `gift_id`, `mint`, the rarity columns, `venue`, and `sold_at` (blank if it hasn't sold or was delisted).
+
+  Look at `data/sample_sales.csv` and `data/sample_listings.csv` in the repo for exact examples. Skill 1.1 covers where the data comes from and what can go wrong.
+
+sandbox_starter: |
+  # Everything is loaded: sales, listings, np, pd, plt, FEE (and truth, on sample data).
+  print(sales.shape, listings.shape)
+  print(sales.groupby("collection")["price_gram"].median().round(2))
+
+  sales["log_price"] = np.log(sales["price_gram"])
+  for c, g in sales.groupby("collection"):
+      plt.hist(g["log_price"], bins=40, alpha=0.5, label=c)
+  plt.xlabel("log price (Gram)"); plt.legend(); plt.show()
+
+modules:
+  - id: m1
+    num: "1"
+    title: Data and distributions
+    days: "1–2"
+    intro: |
+      Before any model, you need history and the right scale. Gift prices are skewed: a few grails sit far above everything else, so averages lie and the log scale tells the truth. This module also sets up the habit of separating what you *see* (listings) from what *happened* (sales).
+    learn: |
+      - [MIT 18.05](https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/) classes 2–7: probability, random variables, expectation and variance, the law of large numbers, the central limit theorem, covariance. Work the in-class problems by hand before the solutions.
+    milestone: |
+      A logger that saves listings for 3–5 collections every hour (price, model, backdrop, symbol, mint number, venue), plus any sales history you can get. Plot price and log-price histograms for each collection. Start this on day 1: every later module needs history, and history can't be backfilled from listings alone.
+    skills: [m1-listings-vs-sales, m1-log-scale, m1-spread-and-averages, m1-flip-ev]
+    selftest:
+      - prompt: Why is the mean of raw prices a poor summary for a collection with one grail sale?
+        model_answer: |
+          The mean adds every price with equal weight, so one 50× sale drags it far above what a typical item sells for. It answers "total value ÷ count", not "what will this item fetch". The median, or the mean of log-prices, is robust to one outlier. Key points: **skew/outlier pulls the mean**, **use median or log scale**.
+      - prompt: If log-price is roughly normal, what shape is price? Is $e^{\text{mean log-price}}$ the mean price?
+        model_answer: |
+          Price is **log-normal**: right-skewed, bounded below by 0, long right tail. $e^{\mu}$ is the **median** price, not the mean. The mean is $e^{\mu + \sigma^2/2}$, which is higher, more so when the spread $\sigma$ is large.
+      - prompt: A listing is not a sale. Name two ways a model trained on listings will be biased.
+        model_answer: |
+          Any two of: (1) **Survivorship**: cheap listings sell fast and vanish, so a snapshot over-represents overpriced ones that sit, biasing prices up. (2) **Asking ≠ clearing**: sellers anchor high and many never sell at that price. (3) **Sniped deals never show up**: underpriced listings are bought by bots within seconds, so hourly snapshots miss them. (4) **Duplicates**: the same item relisted or listed on several venues is counted many times.
+
+  - id: m2
+    num: "2"
+    title: Intervals for the next sale
+    days: "3–7"
+    intro: |
+      A point price is a guess; trading needs a range with an honest probability attached. This module builds 90% prediction intervals for the next sale three ways (log-normal, order statistics, split conformal) and checks whether they actually cover 90% of future sales.
+    learn: |
+      - [MIT 18.05](https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/) class 10 (likelihood, MLE) and classes 22–24 (confidence intervals, bootstrap).
+      - Sections 1–2 of [Angelopoulos and Bates, *A Gentle Introduction to Conformal Prediction*](https://arxiv.org/abs/2107.07511).
+    milestone: |
+      For each collection in your data, a 90% prediction interval for the next sale three ways: log-normal, empirical order statistics, and split conformal. Write them down with today's date, then check coverage on the following week's sales.
+    skills: [m2-ci-vs-pi, m2-lognormal-mle, m2-order-statistics, m2-bootstrap, m2-conformal]
+    selftest:
+      - prompt: As n grows, what happens to the width of the confidence interval and of the prediction interval? Why?
+        model_answer: |
+          The **CI shrinks toward zero width**, like $1/\sqrt{n}$, because it's about the *average* and more data pins the average down. The **PI shrinks only to a floor** set by how much individual sales scatter ($\approx \pm 1.645\sigma$ for 90%), because even with the true mean known, the next single sale is still random.
+      - prompt: Derive $P(P_{new} \le P_{(k)}) = k/(n+1)$.
+        model_answer: |
+          With $n$ past sales and one new one, all $n+1$ are exchangeable (no reason any position is special), so the new sale's **rank among the $n+1$ is uniform** on $1, \dots, n+1$. $P_{new} \le P_{(k)}$ (the $k$-th smallest past sale) exactly when the new sale ranks in the bottom $k$ of the $n+1$. That's $k$ of $n+1$ equally likely ranks, so the probability is $k/(n+1)$ (assuming no ties).
+      - prompt: What does a bootstrap of your n sales estimate, and why can't it produce a value below your smallest observed sale?
+        model_answer: |
+          It estimates the **sampling variability of a statistic** (e.g. how much the median would wobble across repeated samples of size $n$), which gives a CI for that statistic. It resamples **only the values you observed**, so every resampled value, and any min or quantile of them, is one of your observed sales: it can't go below your minimum. That's why it understates tail risk with small $n$.
+
+  - id: m3
+    num: "3"
+    title: "Hedonic regression: price from attributes"
+    days: "8–11"
+    intro: |
+      Collections differ, and inside a collection, models, backdrops, symbols and low mint numbers carry premiums. A hedonic regression prices an item as the sum of its attribute premiums on the log scale, then hands you a residual: how far a listing sits from what its attributes say it's worth.
+    learn: |
+      - [*An Introduction to Statistical Learning*, Python edition](https://statlearning.com) (free PDF): chapters 2, 3, 5 (cross-validation) and 6 (ridge and lasso).
+      - Example in the wild: [Tariq 2025, *Pixels to Prices*](https://arxiv.org/html/2509.24879v3), a hedonic model of NFT prices whose trait premia shift with market cycles.
+    milestone: |
+      Fit log(price) on collection, model, backdrop, symbol and mint-number features in your data, scored by **time-split** cross-validated error. Flag every live listing priced below the lower edge of its prediction interval, and record how many of those were still there an hour later.
+    skills: [m3-log-linear, m3-categorical-features, m3-time-split-cv, m3-ridge, m3-flag-listings]
+    selftest:
+      - prompt: A backdrop coefficient is 0.30 in a log-price model. What does that mean in percent?
+        model_answer: |
+          Items with that backdrop sell for $e^{0.30} - 1 \approx$ **35% more** than the reference backdrop, holding the other attributes fixed. (Not 30%: the "coefficient ≈ percent" shortcut only works for small coefficients.)
+      - prompt: Why does a combination with only 2 sales get a noisy coefficient, and what does ridge do about it?
+        model_answer: |
+          With 2 sales the coefficient is basically the average residual of 2 noisy prices, so its standard error is about $\sigma/\sqrt{2}$, huge. Plain least squares trusts it fully. **Ridge adds a penalty on coefficient size**, which pulls poorly-supported coefficients toward 0 (the reference/average) much more than well-supported ones. It trades a little bias for a big drop in variance.
+      - prompt: Why must the cross-validation split be by time, not random, for trading?
+        model_answer: |
+          You trade the future using only the past. A random split lets the model train on sales from *after* the test sales (e.g. the same hype week), so it **leaks future information** and its error looks better than anything you can achieve live. A time split (train on before, test on after) measures the error you'll actually face, including drift.
+
+  - id: m4
+    num: "4"
+    title: Bayesian shrinkage for thin data
+    days: "12–16"
+    intro: |
+      **The most important module for gifts.** Most model × backdrop × symbol combinations have almost no sales. Bayesian partial pooling prices a thin attribute by blending its own few sales with what similar attributes do, weighted by how much data it has. You'll build it from scratch: conjugate updating, a shrinkage formula, a hand-written sampler, and a posterior predictive interval.
+    learn: |
+      - [MIT 18.05](https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/) classes 11–16 (Bayesian updating, conjugate priors).
+      - McElreath, [*Statistical Rethinking* lectures](https://github.com/rmcelreath/stat_rethinking_2025) 1–3, 7 and 12–13 (free on YouTube; multilevel models are 12–13). The course code is in R; use a PyMC port for Python.
+    milestone: |
+      In your local repo (PyMC), a multilevel model where each attribute's premium is partially pooled toward its collection's average. Compare its out-of-sample error with Module 3's on combinations with fewer than 5 sales.
+    skills: [m4-bayes-updating, m4-partial-pooling, m4-estimating-tau, m4-mcmc, m4-posterior-predictive]
+    selftest:
+      - prompt: Explain partial pooling to a non-statistician using two backdrops, one with 3 sales and one with 300.
+        model_answer: |
+          For the 300-sale backdrop we basically believe its own average: 300 sales is plenty. For the 3-sale backdrop, its own average could easily be luck, so we **blend it with the typical backdrop premium**, leaning mostly on the typical value. As it collects more sales, its own data gets more weight. Each estimate is a weighted average, and **the weight on its own data grows with how much data it has.**
+      - prompt: What does the prior do when data are thin, and what does it do when data are plentiful?
+        model_answer: |
+          **Thin data:** the prior dominates; estimates stay near the group average and intervals stay wide but sane. **Plentiful data:** the likelihood dominates; the prior barely matters and the posterior ≈ the data's own estimate. (Weight on data = $n/(n + \sigma^2/\tau^2)$.)
+      - prompt: Why is a posterior predictive interval the Bayesian version of Module 2's prediction interval?
+        model_answer: |
+          Both are intervals for the **next single sale**, not for an average. The posterior predictive adds two uncertainties: uncertainty about the item's true price (the posterior) **plus** the sale-to-sale noise around it. Module 2's PI did the same thing with $\sigma\sqrt{1 + 1/n}$; the Bayesian version gets the "parameter" part from the posterior instead.
+
+  - id: m8
+    num: "8"
+    title: Backtesting honestly
+    days: "17–19"
+    intro: |
+      A backtest is a story about money you would have made. This module is about making the story true: no peeking at the future, every cost included, the fills you'd really get, and a correction for how many versions you tried before picking the best one.
+    learn: |
+      - [Bailey and López de Prado 2014, *The Deflated Sharpe Ratio*](https://papers.ssrn.com/abstract=2460551). It explains why the best of many backtests looks good by luck alone. Read sections 1–3 and the worked example.
+    milestone: |
+      On your data, a walk-forward backtest of "buy listings below the lower prediction bound, relist at model price". Include the 2% fee, Gram/USD moves, fill delay, and the chance a faster bot takes the listing first. Keep a log of every strategy variant you try (the trial count feeds the deflated Sharpe).
+    skills: [m8-walk-forward, m8-costs-and-fills, m8-multiple-testing, m8-paper-trading]
+    selftest:
+      - prompt: You tried 40 parameter settings and kept the best one. What does that do to its expected live performance?
+        model_answer: |
+          The best of 40 is selected partly **for luck**, so its backtest Sharpe is biased upward; live, the luck part doesn't repeat and performance **regresses toward the true (often ~zero) edge**. Even with zero real skill, the best of 40 has an expected Sharpe of about $2.2$ standard errors. The deflated Sharpe ratio corrects for the number of trials.
+      - prompt: Name three costs a naive backtest leaves out in this market.
+        model_answer: |
+          Any three of: the **2% fee** on each trade; **Gram/USD moves** while holding; **fill delay / sniping** (bots take the cheapest listings before you); **adverse selection** (the listings you *do* get are disproportionately the ones that were really worth less); **time to resell** (capital tied up, and the price may move); **slippage** from relisting below model price to sell in time; network/transfer fees.

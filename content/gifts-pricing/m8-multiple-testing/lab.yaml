@@ -1,0 +1,61 @@
+title: Manufacture a great backtest from pure noise, then deflate it
+intro: |
+  Simulate 40 strategies with **zero** true edge over 120 days, keep the best, and compute its deflated Sharpe ratio. Then check the expected-maximum formula by repeating the whole thing 2,000 times. Uses the standard library's `NormalDist` (no scipy needed).
+predict: "What annualized Sharpe (×√365) will the best of 40 noise strategies show over 120 days?"
+starter: |
+  from statistics import NormalDist
+  Z = NormalDist()
+  rng = np.random.default_rng(8)
+  N, T, GAMMA = 40, 120, 0.5772156649
+
+  R = rng.normal(0, 0.01, size=(N, T))          # daily returns, no edge at all
+  sr = R.mean(axis=1) / R.std(axis=1, ddof=1)
+  best = int(np.argmax(sr))
+  print("best daily SR:", round(sr[best], 3), " annualized:", round(sr[best] * np.sqrt(365), 2))
+
+  def expected_max_factor(N):
+      return None   # TODO: (1 - GAMMA) * Z.inv_cdf(1 - 1/N) + GAMMA * Z.inv_cdf(1 - 1/(N * np.e))
+
+  sr0 = None        # TODO: sd of the 40 SRs (ddof=1) times expected_max_factor(N)
+
+  def dsr(r, sr_hat, sr0):
+      T = len(r)
+      skew = ((r - r.mean()) ** 3).mean() / r.std() ** 3
+      kurt = ((r - r.mean()) ** 4).mean() / r.std() ** 4
+      return None   # TODO: Z.cdf((sr_hat - sr0) * sqrt(T - 1) / sqrt(1 - skew * sr_hat + (kurt - 1) / 4 * sr_hat**2))
+
+  if sr0 is not None:
+      d = dsr(R[best], sr[best], sr0)
+      print("SR0 (luck benchmark):", round(sr0, 3), "  DSR of the best:", d)
+      # Check the expected-max formula by simulation
+      maxes = [(lambda X: (X.mean(1) / X.std(1, ddof=1)).max())(rng.normal(0, 0.01, size=(N, T))) for _ in range(2000)]
+      print("simulated E[max SR] / SE:", round(np.mean(maxes) * np.sqrt(T), 3), "  formula:", round(expected_max_factor(N), 3))
+check: |
+  check(expected_max_factor(40) is not None and abs(expected_max_factor(40) - 2.1895) < 0.001, "expected-max factor for N = 40 is about 2.19")
+  check(sr0 is not None and abs(sr0 - sr.std(ddof=1) * expected_max_factor(N)) < 1e-9, "SR0 = sd of trial SRs x factor")
+  _d = dsr(R[best], sr[best], sr0) if sr0 is not None else None
+  check(_d is not None and _d < 0.95, "the best noise strategy is not significant after deflation")
+solution: |
+  from statistics import NormalDist
+  Z = NormalDist()
+  rng = np.random.default_rng(8)
+  N, T, GAMMA = 40, 120, 0.5772156649
+  R = rng.normal(0, 0.01, size=(N, T))
+  sr = R.mean(axis=1) / R.std(axis=1, ddof=1)
+  best = int(np.argmax(sr))
+  print("best daily SR:", round(sr[best], 3), " annualized:", round(sr[best] * np.sqrt(365), 2))
+  def expected_max_factor(N):
+      return (1 - GAMMA) * Z.inv_cdf(1 - 1 / N) + GAMMA * Z.inv_cdf(1 - 1 / (N * np.e))
+  sr0 = sr.std(ddof=1) * expected_max_factor(N)
+  def dsr(r, sr_hat, sr0):
+      T = len(r)
+      skew = ((r - r.mean()) ** 3).mean() / r.std() ** 3
+      kurt = ((r - r.mean()) ** 4).mean() / r.std() ** 4
+      return Z.cdf((sr_hat - sr0) * np.sqrt(T - 1) / np.sqrt(1 - skew * sr_hat + (kurt - 1) / 4 * sr_hat**2))
+  d = dsr(R[best], sr[best], sr0)
+  print("SR0 (luck benchmark):", round(sr0, 3), "  DSR of the best:", round(d, 3))
+  maxes = [(lambda X: (X.mean(1) / X.std(1, ddof=1)).max())(rng.normal(0, 0.01, size=(N, T))) for _ in range(2000)]
+  print("simulated E[max SR] / SE:", round(np.mean(maxes) * np.sqrt(T), 3), "  formula:", round(expected_max_factor(N), 3))
+  plt.hist(np.array(maxes) * np.sqrt(365), bins=50); plt.title("annualized Sharpe of the best of 40 noise strategies"); plt.show()
+debrief: |
+  Pure noise produced a best strategy with an annualized Sharpe in the 2–3 range over four months, the kind of number that gets people to wire money. Deflation brings it back to "consistent with luck". The histogram is the distribution of best-of-40 Sharpes with zero skill: that's the bar your real result has to clear, and why you log every variant.

@@ -1,0 +1,90 @@
+title: Multilevel vs no pooling on thin backdrops, all four collections
+intro: |
+  For each collection: take residuals after model, symbol, mint and day effects (fit on all days, so the only thing being tested is the backdrop premium), estimate backdrop premiums from the **first week**, and predict every later sale's residual. Compare no pooling with the posterior predictive on backdrops that had fewer than 5 sales in week one.
+predict: "On thin backdrops, will partial pooling cut the prediction error a lot (>20%), a little, or not at all? Will its 90% interval cover about 90% of later sales?"
+starter: |
+  rows = []
+  for c in sales.collection.unique():
+      g = sales[sales.collection == c].copy()
+      g["day"] = (g.ts - g.ts.min().normalize()).dt.days
+      X = pd.concat([pd.get_dummies(g[["model", "symbol"]], dtype=float),
+                     pd.get_dummies(g.day.astype(str), prefix="d", dtype=float),
+                     (g.mint < 100).astype(float).rename("m100")], axis=1).to_numpy()
+      y = np.log(g.price_gram).to_numpy()
+      g["r"] = y - X @ np.linalg.lstsq(X, y, rcond=None)[0]
+      wk, later = g[g.day < 7], g[g.day >= 7].copy()
+      st = wk.groupby("backdrop").r.agg(["mean", "size"])
+      dev = wk.r - wk.backdrop.map(st["mean"])
+      sigma = np.sqrt((dev**2).sum() / (len(wk) - len(st)))
+      mu = np.average(st["mean"], weights=st["size"])
+      taus = np.linspace(0.01, 0.6, 600)
+      v = taus[:, None]**2 + sigma**2 / st["size"].to_numpy()[None, :]
+      tau = taus[np.argmax((-0.5 * np.log(v) - (st["mean"].to_numpy() - mu)**2 / (2 * v)).sum(axis=1))]
+
+      later["n"] = later.backdrop.map(st["size"]).fillna(0)
+      later["raw"] = later.backdrop.map(st["mean"]).fillna(mu)       # no pooling (mu if never seen)
+      B = later.n / (later.n + sigma**2 / tau**2)
+      later["pooled"] = None    # TODO: mu + B * (raw - mu)
+      later["V"] = None         # TODO: 1 / (1/tau^2 + n/sigma^2)
+      later["ppi_half"] = None  # TODO: 1.645 * sqrt(V + sigma^2)
+      later["raw_half"] = 1.645 * sigma * np.sqrt(1 + 1 / later.n.clip(lower=1))
+      later["collection"] = c
+      rows.append(later[later.n < 5])
+  thin = pd.concat(rows)
+
+  if thin.pooled.notna().all():
+      rm = lambda e: np.sqrt(np.mean(e**2))
+      summary = thin.groupby("collection").apply(lambda d: pd.Series({
+          "sales": len(d), "rmse_raw": rm(d.r - d.raw), "rmse_pooled": rm(d.r - d.pooled.astype(float)),
+          "cover_raw": ((d.r - d.raw).abs() <= d.raw_half).mean(),
+          "cover_ppi": ((d.r - d.pooled.astype(float)).abs() <= d.ppi_half.astype(float)).mean()}))
+      print(summary.round(3))
+      rmse_raw_all, rmse_pooled_all = rm(thin.r - thin.raw), rm(thin.r - thin.pooled.astype(float))
+      cover_ppi_all = ((thin.r - thin.pooled.astype(float)).abs() <= thin.ppi_half.astype(float)).mean()
+      print(f"all thin: RMSE raw {rmse_raw_all:.3f}, pooled {rmse_pooled_all:.3f}; PPI coverage {cover_ppi_all:.1%}")
+check: |
+  _ok = thin.pooled.notna().all() and thin.ppi_half.notna().all()
+  check(_ok, "pooled estimates and PPI widths filled in")
+  if _ok:
+      _p, _h = thin.pooled.astype(float), thin.ppi_half.astype(float)
+      check(np.sqrt(np.mean((thin.r - _p) ** 2)) < np.sqrt(np.mean((thin.r - thin.raw) ** 2)), "pooling beats no pooling on thin backdrops")
+      check(0.82 < ((thin.r - _p).abs() <= _h).mean() < 0.97, "PPI coverage is near 90%")
+solution: |
+  rows = []
+  for c in sales.collection.unique():
+      g = sales[sales.collection == c].copy()
+      g["day"] = (g.ts - g.ts.min().normalize()).dt.days
+      X = pd.concat([pd.get_dummies(g[["model", "symbol"]], dtype=float),
+                     pd.get_dummies(g.day.astype(str), prefix="d", dtype=float),
+                     (g.mint < 100).astype(float).rename("m100")], axis=1).to_numpy()
+      y = np.log(g.price_gram).to_numpy()
+      g["r"] = y - X @ np.linalg.lstsq(X, y, rcond=None)[0]
+      wk, later = g[g.day < 7], g[g.day >= 7].copy()
+      st = wk.groupby("backdrop").r.agg(["mean", "size"])
+      dev = wk.r - wk.backdrop.map(st["mean"])
+      sigma = np.sqrt((dev**2).sum() / (len(wk) - len(st)))
+      mu = np.average(st["mean"], weights=st["size"])
+      taus = np.linspace(0.01, 0.6, 600)
+      v = taus[:, None]**2 + sigma**2 / st["size"].to_numpy()[None, :]
+      tau = taus[np.argmax((-0.5 * np.log(v) - (st["mean"].to_numpy() - mu)**2 / (2 * v)).sum(axis=1))]
+      later["n"] = later.backdrop.map(st["size"]).fillna(0)
+      later["raw"] = later.backdrop.map(st["mean"]).fillna(mu)
+      B = later.n / (later.n + sigma**2 / tau**2)
+      later["pooled"] = mu + B * (later.raw - mu)
+      later["V"] = 1 / (1 / tau**2 + later.n / sigma**2)
+      later["ppi_half"] = 1.645 * np.sqrt(later.V + sigma**2)
+      later["raw_half"] = 1.645 * sigma * np.sqrt(1 + 1 / later.n.clip(lower=1))
+      later["collection"] = c
+      rows.append(later[later.n < 5])
+  thin = pd.concat(rows)
+  rm = lambda e: np.sqrt(np.mean(e**2))
+  summary = thin.groupby("collection").apply(lambda d: pd.Series({
+      "sales": len(d), "rmse_raw": rm(d.r - d.raw), "rmse_pooled": rm(d.r - d.pooled),
+      "cover_raw": ((d.r - d.raw).abs() <= d.raw_half).mean(),
+      "cover_ppi": ((d.r - d.pooled).abs() <= d.ppi_half).mean()}))
+  print(summary.round(3))
+  rmse_raw_all, rmse_pooled_all = rm(thin.r - thin.raw), rm(thin.r - thin.pooled)
+  cover_ppi_all = ((thin.r - thin.pooled).abs() <= thin.ppi_half).mean()
+  print(f"all thin: RMSE raw {rmse_raw_all:.3f}, pooled {rmse_pooled_all:.3f}; PPI coverage {cover_ppi_all:.1%}")
+debrief: |
+  Pooling cuts error on thin backdrops in every collection, but only by about 3–10%, much less than the simulation in 4.2 suggested. Why: single-sale noise (σ ≈ 0.25) is a big part of any next-sale error, and real premiums aren't perfectly normal around one mean (rarer backdrops are systematically pricier; try centering the prior on a rarity regression, as 4.2 described). The posterior predictive intervals land near 90% coverage. That honest gap between textbook and data is the reason the milestone compares models on *your* data before you trust either.

@@ -1,0 +1,24 @@
+items:
+  - id: m2-order-statistics.coverage
+    generator: generator.js
+    export: rankCoverage
+  - id: m2-order-statistics.min-n
+    type: numeric
+    prompt: "What is the smallest number of past sales for which [min, max] is at least a 90% prediction interval for the next sale?"
+    answer:
+      value: 19
+      tol: 0
+      misconceptions:
+        - {value: 20, tol: 0, feedback: "With 20 past sales, [min, max] covers 19/21 ≈ 90.5%, but 19 sales already give exactly 18/20 = 90%."}
+        - {value: 10, tol: 0, feedback: "With 10 past sales, [min, max] covers only 9/11 ≈ 82%."}
+    explanation: "Coverage of [min, max] is $(n-1)/(n+1) \\ge 0.9 \\iff n \\ge 19$."
+  - id: m2-order-statistics.trend
+    type: choice
+    prompt: "The collection's prices have risen steadily all month. What happens to the rank-based interval built from this month's sales?"
+    choices:
+      - text: "The next sale is likelier than k/(n+1) to rank near the top, so the interval under-covers on the high side"
+        correct: true
+      - text: "Nothing: the rank argument needs no assumptions"
+        feedback: "It needs exchangeability. A trend means later sales aren't interchangeable with earlier ones."
+      - text: "It becomes too wide"
+        feedback: "Width isn't the problem; location is. It's centered on the past, and the future has moved."

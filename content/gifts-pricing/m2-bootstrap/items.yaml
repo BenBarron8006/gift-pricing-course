@@ -1,0 +1,16 @@
+items:
+  - id: m2-bootstrap.what
+    type: choice
+    prompt: "You bootstrap the median of 30 sales 5,000 times and take the 5th–95th percentiles. You have:"
+    choices:
+      - text: "A 90% confidence interval for the median price"
+        correct: true
+      - text: "A 90% prediction interval for the next sale"
+        feedback: "The bootstrap's spread is how much the *median* would vary across samples, not how much single sales vary. It's much narrower than a PI."
+      - text: "The probability the next sale is above the median"
+        feedback: "That's 50% by definition of a median (roughly). The bootstrap gives uncertainty about the median itself."
+  - id: m2-bootstrap.below-min
+    type: explain
+    prompt: "Why can't a bootstrap of your n sales produce a value below your smallest observed sale, and why does that matter for a trader?"
+    model_answer: |
+      Bootstrap samples are drawn **only from the observed values**, so every resampled price, and every median or quantile built from them, is one of your observed sales or between them. Real future sales can be lower: with $n$ past sales, about $1/(n+1)$ of next sales fall below the minimum. A trader using it for downside risk **underestimates the chance of a bad sale**, worst exactly when $n$ is small.

@@ -1,0 +1,7 @@
+id: m8-costs-and-fills
+title: "8.2 Fees, fills, sniping and lemons"
+est_minutes: 120
+kind: application
+prereqs: [m8-walk-forward, m1-flip-ev]
+sources:
+  - {label: "Bailey & López de Prado 2014", url: "https://papers.ssrn.com/abstract=2460551"}

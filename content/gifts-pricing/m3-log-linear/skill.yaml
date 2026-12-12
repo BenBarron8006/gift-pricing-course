@@ -1,0 +1,7 @@
+id: m3-log-linear
+title: "3.1 Regression on log-price"
+est_minutes: 75
+kind: concept
+prereqs: [m1-log-scale, m2-ci-vs-pi]
+sources:
+  - {label: "ISLP chapter 3", url: "https://statlearning.com"}

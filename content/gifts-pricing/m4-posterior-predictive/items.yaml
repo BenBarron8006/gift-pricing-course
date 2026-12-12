@@ -1,0 +1,26 @@
+items:
+  - id: m4-posterior-predictive.width
+    type: numeric
+    prompt: "$\\sigma = 0.25$, $\\tau = 0.2$. A backdrop has **0** sales. What is the half-width of its 90% posterior predictive interval (log scale, normal approximation)?"
+    answer:
+      value: 0.5266
+      tol: 0.004
+      misconceptions:
+        - {value: 0.4113, tol: 0.003, feedback: "That's only the noise part, $1.645\\sigma$. With no sales, the premium itself is uncertain too: add $V = \\tau^2$."}
+        - {value: 0.329, tol: 0.003, feedback: "That's only the premium uncertainty, $1.645\\tau$. Add the sale-to-sale noise $\\sigma^2$."}
+    explanation: "$1.645\\sqrt{0.04 + 0.0625} = 1.645 \\times 0.320 = 0.527$."
+  - id: m4-posterior-predictive.bayes-pi
+    type: explain
+    prompt: "Why is a posterior predictive interval the Bayesian version of Module 2's prediction interval?"
+    model_answer: |
+      Both are for the **next single sale**, and both add two uncertainties: not knowing the item's true price, and the sale's own noise. Module 2 used $s^2/n + s^2$; the posterior predictive uses the posterior variance $V_j$ (which includes the prior, so it's finite even with 0 sales) plus $\sigma^2$.
+  - id: m4-posterior-predictive.flags
+    type: choice
+    prompt: "Switching the flagger from a single residual q to each item's posterior predictive lower edge mostly changes which listings?"
+    choices:
+      - text: "Thin items: they need a bigger discount to be flagged, because their intervals are wider"
+        correct: true
+      - text: "Popular items: they get flagged more often"
+        feedback: "Popular items have $V_j \\approx 0$, so their intervals barely change."
+      - text: "None; the flags are identical"
+        feedback: "The interval width now depends on how much data each item has. That changes flags on thin items."

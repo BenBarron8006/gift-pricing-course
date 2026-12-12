@@ -1,0 +1,6 @@
+id: m8-paper-trading
+title: "8.4 Paper trading and the go/no-go gate"
+est_minutes: 90
+kind: application
+prereqs: [m8-multiple-testing, m2-conformal]
+sources: []

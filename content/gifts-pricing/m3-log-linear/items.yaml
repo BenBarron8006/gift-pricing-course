@@ -1,0 +1,18 @@
+items:
+  - id: m3-log-linear.dummy
+    generator: generator.js
+    export: dummyPercent
+  - id: m3-log-linear.elasticity
+    generator: generator.js
+    export: elasticity
+  - id: m3-log-linear.residual
+    type: choice
+    prompt: "A listing's log-price minus the model's predicted log-price is $-0.35$. What does that say?"
+    choices:
+      - text: "It's listed about 30% below what its attributes predict"
+        correct: true
+        feedback: "$e^{-0.35} - 1 = -0.30$. Whether that's a bargain depends on how big residuals usually are (the PI, skill 3.5)."
+      - text: "It's listed 35% below prediction, so it's a bargain"
+        feedback: "Two issues: $e^{-0.35} - 1 = -30\\%$, and whether −30% is unusual depends on the residual spread. If $\\sigma$ = 0.4, that's within normal noise."
+      - text: "The model is wrong about this item"
+        feedback: "Maybe, or the listing is mispriced, or it's normal noise. A single residual can't tell you which."

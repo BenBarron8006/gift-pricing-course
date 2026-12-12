@@ -1,0 +1,118 @@
+title: From naive to realistic, one cost at a time
+intro: |
+  Lantern Cat, the 3.5 flagger, hold 2 days. Run the backtest three ways: **naive** (no fee, every fill, sell at model price), **realistic with hourly polling**, and **realistic with 5-minute polling**. On the sample market, lemons resell 0.5 lower in log price (the lab reads them from `truth`; on your data there's no such list).
+predict: "Naive average return per trade is about +75%. Guess the realistic average with hourly polling, and the share of your fills that are lemons."
+starter: |
+  from sklearn.linear_model import Ridge
+  c, H = "Lantern Cat", 2
+  g = sales[sales.collection == c].copy(); L = listings[listings.collection == c].copy()
+  t0 = g.ts.min().normalize()
+  g["day"] = (g.ts - t0).dt.days; L["day"] = (L.listed_at - t0).dt.days
+  y = np.log(g.price_gram).to_numpy()
+  feat = lambda df: pd.concat([pd.get_dummies(df[["model", "backdrop", "symbol"]], dtype=float),
+                               (df.mint < 100).astype(float).rename("m100"),
+                               ((df.mint >= 100) & (df.mint < 1000)).astype(float).rename("m1000")], axis=1)
+  A = feat(pd.concat([g, L])).to_numpy(); Xs, Xl = A[:len(g)], A[len(g):]
+  gram = g.groupby("day").gram_usd.first()
+  lemons = set(truth["lemon_listing_ids"]) if truth else set()
+
+  def backtest(realistic, poll_minutes, seed=0):
+      rng = np.random.default_rng(seed)
+      out = []
+      for d in sorted(L.day.unique()):
+          if d + H > g.day.max():
+              continue
+          fit, cal = ((g.day >= d - 16) & (g.day < d - 2)).to_numpy(), ((g.day >= d - 2) & (g.day < d)).to_numpy()
+          m = Ridge(alpha=3).fit(Xs[fit], y[fit])
+          r = y[cal] - m.predict(Xs[cal]); level = np.median(r)
+          s = np.sort(np.abs(r - level)); q = s[min(len(s), int(np.ceil((len(s) + 1) * 0.9))) - 1]
+          today = (L.day == d).to_numpy()
+          base = m.predict(Xl[today])
+          flag = np.log(L.list_price_gram.to_numpy()[today]) < base + level - q
+          future = (g.day == d + H).to_numpy()
+          resale_resid = y[future] - m.predict(Xs[future])      # what items actually fetched on day d+H vs this model
+          for (_, row), b in zip(L[today][flag].iterrows(), base[flag]):
+              lemon = row.listing_id in lemons
+              if not realistic:
+                  out.append(dict(filled=True, lemon=lemon, ret=np.exp(b + level) / row.list_price_gram - 1))
+                  continue
+              delay = pd.Timedelta(minutes=rng.uniform(0, poll_minutes))
+              gone = pd.notna(row.sold_at) and (row.sold_at - row.listed_at) < delay
+              if None:        # TODO: if the listing was gone before you saw it, record a miss and continue
+                  pass
+              sell = None     # TODO: exp(b + random resale_resid - 0.5 if lemon) times (1 - FEE)
+              fx = gram[d + H] / gram[d]
+              if sell is None:
+                  return None
+              out.append(dict(filled=True, lemon=lemon, ret=sell * fx / row.list_price_gram - 1))
+      return pd.DataFrame(out)
+
+  results = {}
+  for name, kw in [("naive", dict(realistic=False, poll_minutes=0)),
+                   ("hourly", dict(realistic=True, poll_minutes=60)),
+                   ("5-min", dict(realistic=True, poll_minutes=5))]:
+      t = backtest(**kw)
+      if t is None:
+          break
+      f = t[t.filled]
+      results[name] = dict(flags=len(t), fill_rate=t.filled.mean(), mean_ret=f.ret.mean(), lemon_share=f.lemon.mean())
+  print(pd.DataFrame(results).T.round(3))
+check: |
+  check(len(results) == 3, "all three backtests ran")
+  if len(results) == 3:
+      check(results["hourly"]["fill_rate"] < results["5-min"]["fill_rate"] < 1.0, "slower polling fills fewer flags")
+      check(results["hourly"]["mean_ret"] < 0.5 * results["naive"]["mean_ret"], "realistic hourly returns are under half the naive ones")
+      if truth:
+          check(results["hourly"]["lemon_share"] > results["naive"]["lemon_share"], "slow fills are more often lemons (adverse selection)")
+solution: |
+  from sklearn.linear_model import Ridge
+  c, H = "Lantern Cat", 2
+  g = sales[sales.collection == c].copy(); L = listings[listings.collection == c].copy()
+  t0 = g.ts.min().normalize()
+  g["day"] = (g.ts - t0).dt.days; L["day"] = (L.listed_at - t0).dt.days
+  y = np.log(g.price_gram).to_numpy()
+  feat = lambda df: pd.concat([pd.get_dummies(df[["model", "backdrop", "symbol"]], dtype=float),
+                               (df.mint < 100).astype(float).rename("m100"),
+                               ((df.mint >= 100) & (df.mint < 1000)).astype(float).rename("m1000")], axis=1)
+  A = feat(pd.concat([g, L])).to_numpy(); Xs, Xl = A[:len(g)], A[len(g):]
+  gram = g.groupby("day").gram_usd.first()
+  lemons = set(truth["lemon_listing_ids"]) if truth else set()
+  def backtest(realistic, poll_minutes, seed=0):
+      rng = np.random.default_rng(seed)
+      out = []
+      for d in sorted(L.day.unique()):
+          if d + H > g.day.max():
+              continue
+          fit, cal = ((g.day >= d - 16) & (g.day < d - 2)).to_numpy(), ((g.day >= d - 2) & (g.day < d)).to_numpy()
+          m = Ridge(alpha=3).fit(Xs[fit], y[fit])
+          r = y[cal] - m.predict(Xs[cal]); level = np.median(r)
+          s = np.sort(np.abs(r - level)); q = s[min(len(s), int(np.ceil((len(s) + 1) * 0.9))) - 1]
+          today = (L.day == d).to_numpy()
+          base = m.predict(Xl[today])
+          flag = np.log(L.list_price_gram.to_numpy()[today]) < base + level - q
+          future = (g.day == d + H).to_numpy()
+          resale_resid = y[future] - m.predict(Xs[future])
+          for (_, row), b in zip(L[today][flag].iterrows(), base[flag]):
+              lemon = row.listing_id in lemons
+              if not realistic:
+                  out.append(dict(filled=True, lemon=lemon, ret=np.exp(b + level) / row.list_price_gram - 1))
+                  continue
+              delay = pd.Timedelta(minutes=rng.uniform(0, poll_minutes))
+              gone = pd.notna(row.sold_at) and (row.sold_at - row.listed_at) < delay
+              if gone:
+                  out.append(dict(filled=False, lemon=lemon, ret=np.nan))
+                  continue
+              sell = np.exp(b + rng.choice(resale_resid) - 0.5 * lemon) * (1 - FEE)
+              fx = gram[d + H] / gram[d]
+              out.append(dict(filled=True, lemon=lemon, ret=sell * fx / row.list_price_gram - 1))
+      return pd.DataFrame(out)
+  results = {}
+  for name, kw in [("naive", dict(realistic=False, poll_minutes=0)),
+                   ("hourly", dict(realistic=True, poll_minutes=60)),
+                   ("5-min", dict(realistic=True, poll_minutes=5))]:
+      t = backtest(**kw)
+      f = t[t.filled]
+      results[name] = dict(flags=len(t), fill_rate=t.filled.mean(), mean_ret=f.ret.mean(), lemon_share=f.lemon.mean())
+  print(pd.DataFrame(results).T.round(3))
+debrief: |
+  Each layer of realism takes a bite, and the biggest one is selection: with hourly polling, most of what you actually buy are lemons. The sample market still leaves a positive edge after all of this, because it was built with generous mispricings. **Don't read that as a forecast for the real market.** On your data, run the same three rows; if "hourly" is near zero or negative, the strategy as specified doesn't exist for you, and that's a result worth knowing before risking money.

@@ -1,0 +1,26 @@
+items:
+  - id: m3-categorical-features.reference
+    type: choice
+    prompt: "You fit a dummy for every model plus an intercept with `lstsq`. Model A gets 0.9 and model B gets 0.4. What can you safely say?"
+    choices:
+      - text: "A sells for about $e^{0.5} - 1 = 65\\%$ more than B, all else equal"
+        correct: true
+      - text: "A sells for $e^{0.9} - 1 = 146\\%$ more than the average model"
+        feedback: "With an intercept and every level included, individual levels aren't pinned down. Only differences between levels are."
+      - text: "Nothing: the coefficients aren't identified"
+        feedback: "Individual values aren't, but differences between levels are. Those are what you price with."
+  - id: m3-categorical-features.combo
+    type: numeric
+    prompt: "Model premium 0.40, backdrop premium 0.15, mint<100 premium 0.30, all relative to a reference item worth 10 Gram. What does the model predict for the item with all three (median price, Gram)?"
+    answer:
+      value: 23.4
+      tol: 0.1
+      misconceptions:
+        - {value: 18.5, tol: 0.15, feedback: "You added the percents (40 + 15 + 30). On the log scale the effects add, so the prices multiply: $10 e^{0.85}$."}
+    unit: "Gram"
+    explanation: "$10 \\times e^{0.40 + 0.15 + 0.30} = 10 e^{0.85} = 23.4$."
+  - id: m3-categorical-features.day
+    type: explain
+    prompt: "Why include a dummy for each day when estimating backdrop premiums?"
+    model_answer: |
+      Because the **market level moves**. If one backdrop's sales happened to cluster in a hype week, without day effects its premium would absorb the hype and look inflated. Day dummies measure every premium **within the same day's prices**, separating "this backdrop is special" from "the whole market was up when it sold".

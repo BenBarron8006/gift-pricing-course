@@ -1,0 +1,25 @@
+items:
+  - id: m4-mcmc.accept
+    type: choice
+    prompt: "Your Metropolis chain accepts 99% of proposals. What's most likely wrong?"
+    choices:
+      - text: "The step size is too small, so the chain barely moves and explores slowly"
+        correct: true
+      - text: "Nothing; high acceptance means the sampler is working well"
+        feedback: "Tiny steps are almost always accepted but explore the posterior very slowly. Aim for roughly 40–50% for one parameter."
+      - text: "The step size is too large"
+        feedback: "Large steps get rejected often, so acceptance would be low, not high."
+  - id: m4-mcmc.downhill
+    type: numeric
+    prompt: "Current log posterior −10.0; proposed point −11.2. What is the probability of accepting the move?"
+    answer:
+      value: 0.301
+      tol: 0.003
+      misconceptions:
+        - {value: 0, tol: 0.001, feedback: "Downhill moves aren't always rejected. Accept with probability $e^{-11.2 - (-10)}$."}
+    explanation: "$e^{-1.2} = 0.301$."
+  - id: m4-mcmc.rhat
+    type: explain
+    prompt: "PyMC reports R-hat = 1.08 for τ. What does that mean and what do you do?"
+    model_answer: |
+      R-hat compares the spread **within** each chain with the spread **between** chains. 1.08 means the chains disagree: they haven't converged to the same distribution, so the draws for τ aren't trustworthy yet. Run longer or more tuning steps, reparameterize (a non-centered parameterization usually fixes hierarchical models with small τ), or tighten weak priors. Don't use the results until R-hat < 1.01.

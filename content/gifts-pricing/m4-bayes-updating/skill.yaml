@@ -1,0 +1,8 @@
+id: m4-bayes-updating
+title: "4.1 Bayesian updating: priors as pseudo-sales"
+est_minutes: 90
+kind: concept
+prereqs: [m2-lognormal-mle, m3-ridge]
+sources:
+  - {label: "MIT 18.05 classes 11–16", url: "https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/"}
+  - {label: "Statistical Rethinking lectures 1–3", url: "https://github.com/rmcelreath/stat_rethinking_2025"}
