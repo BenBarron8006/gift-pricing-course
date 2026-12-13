@@ -25,6 +25,8 @@ Every lesson and the Sandbox have an **Ask the tutor** button. The tutor only se
 python tools/tutor_bridge.py     # then open http://localhost:8000
 ```
 
+On Windows you can double-click `start-tutor.bat` instead; it opens the browser too. The tutor works only while that window is open.
+
 This serves the site and answers each question with `claude -p` (Sonnet or Haiku, your choice in the panel), so it counts against your Claude plan's usage, not an API bill. It strips `ANTHROPIC_API_KEY` so it can't fall back to a paid key, and gives Claude no tools and an empty folder. It listens on 127.0.0.1 only and refuses requests from other sites. The public GitHub Pages copy can't reach it, so use the localhost URL when you want Claude.
 
 **Small model on your own GPU (fallback).** Anywhere else, the tutor offers Qwen3.5 4B or 2B through [WebLLM](https://github.com/mlc-ai/web-llm) (vendored in `vendor/web-llm.mjs`). It's free and fully offline after a one-time download of 1.3 to 2.5 GB. It needs WebGPU and a strong GPU, though: on laptops with integrated graphics it is slow and can bog down the whole machine.
