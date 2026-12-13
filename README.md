@@ -15,14 +15,19 @@ python -m http.server 8000   # then open http://localhost:8000
 
 Python loads Pyodide 314.0.8 from jsDelivr on first run (~30 MB, then cached). To work fully offline, unpack the [Pyodide release](https://github.com/pyodide/pyodide/releases/tag/314.0.8) into `vendor/pyodide/` (git-ignored); the site prefers a local copy when it exists.
 
-## Local AI tutor
+## AI tutor
 
-Every lesson and the Sandbox have an **Ask the tutor** button. It runs a small open model (Qwen3.5 4B, or 2B for iPad/phone) on your own GPU through [WebLLM](https://github.com/mlc-ai/web-llm) (vendored in `vendor/web-llm.mjs`). Free, no account, no API key, and your questions never leave the device.
+Every lesson and the Sandbox have an **Ask the tutor** button. The tutor only sees the current page: lesson text, check questions, lab intro, your prediction, your code, the last output and check results (and the solution, once you've opened it). It picks one of two backends.
 
-- It only sees the current page: lesson text, check questions, lab intro, your prediction, your code, the last output and check results (and the solution, once you've opened it).
-- Needs WebGPU: Chrome or Edge on Windows/Mac, Safari 26+ on iPad/iPhone. The 4B model needs about 4 GB of GPU or shared memory.
-- First load downloads the model once from Hugging Face (about 2.5 GB for 4B, 1.3 GB for 2B) into the browser cache.
-- It's a small model: good for "explain this line" and "why does this work", weaker at long algebra. Check its numbers in the lab.
+**Claude through your subscription (recommended).** Needs [Claude Code](https://code.claude.com) installed and signed in (`claude` on your PATH). In the course folder run:
+
+```sh
+python tools/tutor_bridge.py     # then open http://localhost:8000
+```
+
+This serves the site and answers each question with `claude -p` (Sonnet or Haiku, your choice in the panel), so it counts against your Claude plan's usage, not an API bill. It strips `ANTHROPIC_API_KEY` so it can't fall back to a paid key, and gives Claude no tools and an empty folder. It listens on 127.0.0.1 only and refuses requests from other sites. The public GitHub Pages copy can't reach it, so use the localhost URL when you want Claude.
+
+**Small model on your own GPU (fallback).** Anywhere else, the tutor offers Qwen3.5 4B or 2B through [WebLLM](https://github.com/mlc-ai/web-llm) (vendored in `vendor/web-llm.mjs`). It's free and fully offline after a one-time download of 1.3 to 2.5 GB. It needs WebGPU and a strong GPU, though: on laptops with integrated graphics it is slow and can bog down the whole machine.
 
 ## Content
 

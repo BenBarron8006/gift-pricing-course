@@ -1,6 +1,9 @@
-// Local AI tutor: a small open model running on your own GPU through WebLLM (WebGPU).
-// Nothing is sent to any server. The model files download once from Hugging Face and
-// stay in the browser cache. The tutor only sees what the current page hands it.
+// AI tutor. Two backends, picked automatically:
+// 1. Claude via Claude Code on this computer (your subscription), when the site is served by
+//    tools/tutor_bridge.py. Fast; questions go to Anthropic the same way Claude Code's do.
+// 2. Otherwise a small open model on your own GPU through WebLLM (WebGPU). Nothing leaves the
+//    device, but it needs a strong GPU.
+// Either way the tutor only sees what the current page hands it.
 import { render } from "./md.js";
 
 const MODELS = [
@@ -8,6 +11,13 @@ const MODELS = [
   { key: "2b", label: "Qwen3.5 2B: iPad, phone or weak laptop (about 1.3 GB download, about 2.2 GB of GPU memory)", f16: "Qwen3.5-2B-q4f16_1-MLC", f32: "Qwen3.5-2B-q4f32_1-MLC" },
 ];
 const PREF = "giftcourse.tutor.model";
+const CLAUDE_PREF = "giftcourse.tutor.claude";
+const CLAUDE_MODELS = [
+  { key: "sonnet", label: "Sonnet (best answers)" },
+  { key: "haiku", label: "Haiku (fastest, lightest on your usage limits)" },
+];
+let bridge = null;     // null = not checked yet, true/false after probing /api/tutor/health
+let aborter = null;
 const CTX_TOKENS = 8192;
 const MAX_OUT = 900;
 const SYSTEM_CHARS = 17000; // ~4.8k tokens, leaves room for the chat and the answer
@@ -119,19 +129,41 @@ function ensureUI() {
   $("#t-q").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); }
   });
-  $("#t-stop").addEventListener("click", () => { engine?.interruptGenerate(); });
+  $("#t-stop").addEventListener("click", () => { aborter?.abort(); engine?.interruptGenerate(); });
+}
+
+async function probeBridge() {
+  if (bridge !== null) return bridge;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 1500);
+    const r = await fetch("/api/tutor/health", { signal: ctl.signal, cache: "no-store" });
+    clearTimeout(t);
+    const j = r.ok ? await r.json() : null;
+    bridge = !!(j && j.ok);
+  } catch { bridge = false; }
+  return bridge;
 }
 
 async function open() {
   drawChat();
   const setup = $("#t-setup");
+  $("#t-form").hidden = false;
+  if (await probeBridge()) {
+    const cur = localStorage.getItem(CLAUDE_PREF) || "sonnet";
+    setup.innerHTML = `<p class="small">Answers come from <strong>Claude</strong> through Claude Code on this computer, so they use your Claude subscription. Claude sees only this page.</p>
+      <label class="small">Model <select id="t-cmodel">${CLAUDE_MODELS.map((m) => `<option value="${m.key}" ${m.key === cur ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select></label>`;
+    $("#t-cmodel").addEventListener("change", (e) => localStorage.setItem(CLAUDE_PREF, e.target.value));
+    return;
+  }
+  const hint = `<p class="small">Faster option: on your computer run <code>python tools/tutor_bridge.py</code> in the course folder and open <code>http://localhost:8000</code>. The tutor then uses Claude through your subscription.</p>`;
   if (!hasWebGPU()) {
-    setup.innerHTML = `<p class="warn">This browser doesn't have WebGPU, which the local tutor needs. Use Chrome or Edge on Windows/Mac, or Safari 26+ on iPad/iPhone.</p>`;
+    setup.innerHTML = `<p class="warn">This browser doesn't have WebGPU, which the local tutor needs. Use Chrome or Edge on Windows/Mac, or Safari 26+ on iPad/iPhone.</p>` + hint;
     $("#t-form").hidden = true;
     return;
   }
   if (engineModel) {
-    setup.innerHTML = `<p class="muted small">Using ${esc(engineModel)}. <button class="ghost small" id="t-switch">Change model</button></p>`;
+    setup.innerHTML = `<p class="muted small">Using ${esc(engineModel)}. <button class="ghost small" id="t-switch">Change model</button></p>` + hint;
     $("#t-switch").addEventListener("click", showSetup);
     return;
   }
@@ -142,7 +174,7 @@ async function showSetup() {
   const setup = $("#t-setup");
   await gpuInfo();
   const cur = chosen();
-  setup.innerHTML = `
+  setup.innerHTML = `<p class="small">Faster option: run <code>python tools/tutor_bridge.py</code> in the course folder on your computer and open <code>http://localhost:8000</code>, so the tutor uses Claude through your subscription. Or run a small model on your own GPU:</p>
     <p class="small">The tutor is a small open model that runs on <strong>your</strong> GPU. It reads this page (lesson, check questions, your lab code, prediction and output) and answers about that. It is much weaker than a big cloud model, so treat its maths as a hint and check it in the lab.</p>
     <label class="small">Model <select id="t-model">${MODELS.map((m) => `<option value="${m.key}" ${m.key === cur.key ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select></label>
     <div class="row"><button class="primary" id="t-load">Load tutor</button>
@@ -233,7 +265,7 @@ function drawChat() {
 async function ask() {
   const q = $("#t-q").value.trim();
   if (!q || busy) return;
-  if (!engineModel) {
+  if (!bridge && !engineModel) {
     $("#t-status").textContent = "Load the tutor first (button above).";
     return;
   }
@@ -254,34 +286,77 @@ async function ask() {
   let text = "";
   let last = 0;
   try {
-    const stream = await engine.chat.completions.create({
-      messages: [{ role: "system", content: systemPrompt() }, ...history()],
-      stream: true,
-      temperature: 0.6,
-      top_p: 0.8,
-      max_tokens: MAX_OUT,
-      extra_body: { enable_thinking: false },
-    });
-    for await (const chunk of stream) {
-      text += chunk.choices[0]?.delta?.content || "";
+    const show = () => {
       const now = performance.now();
       if (now - last > 150) {
         last = now;
         box.innerHTML = safe(render(clean(text)));
         log.scrollTop = log.scrollHeight;
       }
+    };
+    if (bridge) {
+      text = await askBridge(history(), (t) => { text += t; show(); });
+    } else {
+      const stream = await engine.chat.completions.create({
+        messages: [{ role: "system", content: systemPrompt() }, ...history()],
+        stream: true,
+        temperature: 0.6,
+        top_p: 0.8,
+        max_tokens: MAX_OUT,
+        extra_body: { enable_thinking: false },
+      });
+      for await (const chunk of stream) {
+        text += chunk.choices[0]?.delta?.content || "";
+        show();
+      }
     }
     text = clean(text) || "(no answer)";
     msgs.push({ role: "assistant", content: text });
   } catch (e) {
-    const tooLong = /context|exceed|prompt/i.test(String(e.message || e));
+    if (e.name === "AbortError") { msgs.push({ role: "assistant", content: clean(text) + "\n\n*(stopped)*" }); return; }
+    const tooLong = !bridge && /context|exceed|prompt/i.test(String(e.message || e));
     msgs.push({ role: "assistant", content: tooLong
       ? "That chat got too long for my memory. Press **New chat** and ask again."
       : `Something went wrong: ${String(e.message || e)}` });
   } finally {
     busy = false;
+    aborter = null;
     $("#t-send").disabled = false;
     $("#t-stop").hidden = true;
     if (pageKey === key) drawChat();
   }
+}
+
+// Streams an answer from tools/tutor_bridge.py (NDJSON lines: {t}, {error}, {done}).
+async function askBridge(messages, onText) {
+  aborter = new AbortController();
+  const r = await fetch("/api/tutor", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: localStorage.getItem(CLAUDE_PREF) || "sonnet", system: systemPrompt(), messages }),
+    signal: aborter.signal,
+  });
+  if (!r.ok) {
+    let msg = `HTTP ${r.status}`;
+    try { msg = (await r.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      const ev = JSON.parse(line);
+      if (ev.t) { text += ev.t; onText(ev.t); }
+      if (ev.error) throw new Error(ev.error);
+    }
+  }
+  return text;
 }
