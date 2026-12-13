@@ -7,5 +7,6 @@ https://creativecommons.org/licenses/by/4.0/
 Vendored third-party code keeps its own license:
 - vendor/marked.esm.js: MIT (vendor/marked-LICENSE)
 - vendor/katex/: MIT (vendor/katex/LICENSE)
+- vendor/web-llm.mjs: Apache-2.0 (vendor/web-llm-LICENSE), @mlc-ai/web-llm 0.2.89
 
 Copyright 2026 BenBarron8006

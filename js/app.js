@@ -2,6 +2,7 @@ import { render, inline } from "./md.js";
 import * as store from "./store.js";
 import * as py from "./py.js";
 import { renderItem, materialize } from "./quiz.js";
+import * as tutor from "./tutor.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $("#main");
@@ -74,6 +75,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, "");
   const [view, arg] = h.split("/");
   window.scrollTo(0, 0);
+  tutor.setContext(null, null);
   if (view === "m" && moduleById[arg]) return viewModule(moduleById[arg]);
   if (view === "s" && skillById[arg]) return viewSkill(skillById[arg]);
   if (view === "review") return viewReview();
@@ -230,6 +232,37 @@ async function runInto(out, code, opts = {}) {
   return res;
 }
 
+// What the tutor sees on a skill page: the lesson, the checks, and the live state of the lab.
+function itemText(it) {
+  let t = `- Q: ${it.prompt}`;
+  if (it.type === "choice") {
+    t += "\n" + it.choices.map((c) => `  - ${c.correct ? "[correct] " : ""}${c.text}`).join("\n");
+  } else if (it.answer !== undefined) {
+    t += `\n  Answer: ${typeof it.answer === "object" ? JSON.stringify(it.answer) : it.answer}`;
+  }
+  if (it.model_answer) t += `\n  Model answer: ${it.model_answer}`;
+  if (it.explanation) t += `\n  Why: ${it.explanation}`;
+  return t;
+}
+function skillContext(s, m) {
+  const lab = s.lab;
+  const parts = [`Module ${m.num}: ${m.title}\nSkill: ${s.title}\n\n## Lesson\n${s.lesson}`];
+  if (s.items.length) parts.push(`## Check questions on this page (some use randomised numbers; the student's version may differ)\n${s.items.map(itemText).join("\n")}`);
+  if (lab) {
+    const out = $("#out")?.innerText.trim();
+    const checks = $("#checks")?.innerText.trim();
+    const solShown = $("#soldetails") && !$("#soldetails").hidden;
+    parts.push(`## Lab: ${lab.title}\n${lab.intro || ""}\n\nPrediction prompt: ${lab.predict}\nStudent's prediction: ${$("#predict")?.value.trim() || "(none yet)"}`);
+    parts.push("Data available in the lab: `sales` (ts, collection, model, backdrop, symbol, price_gram, ...), `listings` (listed_at, collection, model, backdrop, symbol, list_price_gram, ...), FEE = 0.02.");
+    parts.push(`Student's current code:\n\`\`\`python\n${$("#code")?.value || lab.starter}\n\`\`\``);
+    parts.push(out ? `Last run output (truncated):\n${out.slice(-2500)}` : "The student hasn't run the code yet.");
+    if (checks) parts.push(`Lab checks result: ${checks}`);
+    if (solShown) parts.push(`Reference solution (the student has opened it):\n\`\`\`python\n${lab.solution}\n\`\`\`\n${lab.debrief || ""}`);
+    else parts.push("The student has not opened the reference solution. Don't write the full solution unless asked; hint toward it.");
+  }
+  return parts.join("\n\n");
+}
+
 function viewSkill(s) {
   setTitle(s.title);
   nav("home");
@@ -326,6 +359,8 @@ function viewSkill(s) {
     $("#solution").addEventListener("click", () => { $("#soldetails").hidden = false; $("#soldetails").open = true; });
   }
 
+  tutor.setContext("s/" + s.id, () => skillContext(s, m));
+
   const notes = $("#notes");
   notes.addEventListener("input", () => store.save((x) => { x.notes[s.id] = notes.value; }));
   $("#done").addEventListener("click", () => {
@@ -418,6 +453,10 @@ function viewSandbox() {
   editor(code, go);
   code.addEventListener("input", () => localStorage.setItem("giftcourse.sandbox", code.value));
   $("#run").addEventListener("click", go);
+  tutor.setContext("sandbox", () => {
+    const out = $("#out")?.innerText.trim();
+    return `Page: free Python sandbox (not tied to one lesson). Variables persist between runs.\nData: ${store.get().dataset === "sample" ? "synthetic sample market (truth available as \`truth\`)" : "the student's own data"}.\nVariables: sales, listings, np, pd, plt, FEE = 0.02.\nCourse modules: ${C.modules.map((x) => `${x.num} ${x.title}`).join("; ")}.\n\nStudent's code:\n\`\`\`python\n${code.value}\n\`\`\`\n\n${out ? "Last output (truncated):\n" + out.slice(-2500) : "Not run yet."}`;
+  });
   $("#clear").addEventListener("click", () => { code.value = C.sandbox_starter; localStorage.removeItem("giftcourse.sandbox"); code.dispatchEvent(new Event("input")); });
 }
 

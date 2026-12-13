@@ -15,6 +15,15 @@ python -m http.server 8000   # then open http://localhost:8000
 
 Python loads Pyodide 314.0.8 from jsDelivr on first run (~30 MB, then cached). To work fully offline, unpack the [Pyodide release](https://github.com/pyodide/pyodide/releases/tag/314.0.8) into `vendor/pyodide/` (git-ignored); the site prefers a local copy when it exists.
 
+## Local AI tutor
+
+Every lesson and the Sandbox have an **Ask the tutor** button. It runs a small open model (Qwen3.5 4B, or 2B for iPad/phone) on your own GPU through [WebLLM](https://github.com/mlc-ai/web-llm) (vendored in `vendor/web-llm.mjs`). Free, no account, no API key, and your questions never leave the device.
+
+- It only sees the current page: lesson text, check questions, lab intro, your prediction, your code, the last output and check results (and the solution, once you've opened it).
+- Needs WebGPU: Chrome or Edge on Windows/Mac, Safari 26+ on iPad/iPhone. The 4B model needs about 4 GB of GPU or shared memory.
+- First load downloads the model once from Hugging Face (about 2.5 GB for 4B, 1.3 GB for 2B) into the browser cache.
+- It's a small model: good for "explain this line" and "why does this work", weaker at long algebra. Check its numbers in the lab.
+
 ## Content
 
 Content follows Open StudyQuest's D5 layout (one folder per skill) so it can be ported later:
@@ -41,4 +50,4 @@ CI runs the first two on every push. See [PORTING.md](PORTING.md) for difference
 
 ## License
 
-Code Apache-2.0, content CC BY 4.0 (see LICENSE). Vendored: marked (MIT), KaTeX (MIT). Not financial advice.
+Code Apache-2.0, content CC BY 4.0 (see LICENSE). Vendored: marked (MIT), KaTeX (MIT), WebLLM (Apache-2.0). Not financial advice.
