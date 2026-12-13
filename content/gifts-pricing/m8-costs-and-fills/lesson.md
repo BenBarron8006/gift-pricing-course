@@ -9,7 +9,7 @@
 
 ## Fills: the delay model
 
-If your logger polls every hour, the time between a listing appearing and you seeing it is roughly uniform on 0–60 minutes. You get the fill only if the listing is still there: `sold_at − listed_at > your delay`. Poll every 5 minutes and you see more of the deals, but you're still racing bots that watch in real time.
+If you look for deals with the hourly pricing logger, the time between a listing appearing and you seeing it is roughly uniform on 0–60 minutes. You get the fill only if the listing is still there: `sold_at − listed_at > your delay`. A 5-minute deal watcher (skill 1.1, Logger design) sees more of the deals, but you're still racing bots that watch in real time.
 
 ## Resale: sell into the real market
 

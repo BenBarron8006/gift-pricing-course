@@ -24,4 +24,4 @@ items:
     type: explain
     prompt: "Why does a logger that runs every hour systematically miss the best deals, and why does that matter for a trading strategy?"
     model_answer: |
-      Underpriced listings get bought (often by bots) within seconds or minutes, so most never survive to an hourly snapshot. A backtest on hourly data therefore **sees fewer deals than exist** but also **assumes you could have bought the ones it does see**, which may not be true either. Your realistic edge has to come from the listings that are still there when *you* look: a better price model on items that aren't obviously cheap, not raw speed.
+      Underpriced listings get bought (often by bots) within seconds or minutes, so most never survive to an hourly snapshot. A backtest on hourly data therefore **sees fewer deals than exist** but also **assumes you could have bought the ones it does see**, which may not be true either. Your realistic edge has to come from the listings that are still there when *you* look: a better price model on items that aren't obviously cheap, not raw speed. That's why pricing data can be hourly, while trading needs a separate, faster deal watcher.

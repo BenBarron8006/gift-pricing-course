@@ -36,16 +36,22 @@ That gives three biases you'll meet again and again:
 - **Onchain:** since Nov 26, 2026, Telegram's own gift trades settle on TON, so those sales are public onchain.
 - **Third-party trackers and venue wrappers** exist, some needing your Telegram session token.
 
-> **Watch out:** automating your user account through unofficial clients can get it restricted, and a session token is the keys to your account. Keep the logger **read-only**, rate-limited (hourly is plenty), and never paste your session token into someone else's tool or mini-app.
+> **Watch out:** automating your user account through unofficial clients can get it restricted, and a session token is the keys to your account. Keep every logger **read-only** and rate-limited, and never paste your session token into someone else's tool or mini-app.
 
-## Logger design
+## Logger design: two jobs, two speeds
 
-Log raw, decide later:
+Point 2 above says an hourly logger misses the best deals. So why log hourly? Because there are two different jobs, and only one of them needs speed.
+
+**Job 1: learn what things are worth (Modules 1–4). Hourly is enough.** A price model needs many listings and sales of ordinary items, and ordinary items sit for hours or days. Missing a listing that lived 3 minutes costs you almost nothing here, because its *sale* still shows up in the sales feed. Hourly also keeps the request rate low and safe for your account.
 
 - Every hour, for 3–5 collections, save **every** listing you see with a timestamp: listing id (or gift id + venue), price, model, backdrop, symbol, their rarities, mint, venue.
 - Keep raw snapshots as they are. Build the clean `listings.csv` (one row per listing, with `listed_at` and `sold_at`) from them in a separate step, so a bug in cleaning never destroys data.
-- Separately collect **sales** wherever you can see them (onchain or a tracker), into `sales.csv`.
+- Separately collect **sales** wherever you can see them (onchain or a tracker), into `sales.csv`. Sales your logger never saw listed are a direct measure of its blind spot.
 - Record Gram/USD each hour too: your dollar P&L depends on it.
+
+**Job 2: catch deals (paper trading, Module 8). Needs to be fast.** You can only buy what is still listed when you look, so here the polling delay *is* the strategy. Don't speed up the whole logger. Add a small **deal watcher** later: every 1–5 minutes, fetch only the newest or cheapest few listings of the collections you trade, score them with the model from Job 1, and log what you'd buy. That's a handful of requests, not a full snapshot. Even then, bots watching in real time beat you to the most obvious bargains, so Module 8 measures how much edge survives your delay.
+
+You don't need the deal watcher until Module 8. Start Job 1 on day 1, since history can't be backfilled.
 
 The CSV format the site imports is on the **Data** page.
 

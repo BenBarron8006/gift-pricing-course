@@ -67,7 +67,7 @@ modules:
     learn: |
       - [MIT 18.05](https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/calendar/) classes 2–7: probability, random variables, expectation and variance, the law of large numbers, the central limit theorem, covariance. Work the in-class problems by hand before the solutions.
     milestone: |
-      A logger that saves listings for 3–5 collections every hour (price, model, backdrop, symbol, mint number, venue), plus any sales history you can get. Plot price and log-price histograms for each collection. Start this on day 1: every later module needs history, and history can't be backfilled from listings alone.
+      A logger that saves listings for 3–5 collections every hour (price, model, backdrop, symbol, mint number, venue), plus any sales history you can get. Plot price and log-price histograms for each collection. Start this on day 1: every later module needs history, and history can't be backfilled from listings alone. Hourly is for *pricing*; the fast deal watcher for trading comes in Module 8 (see skill 1.1, Logger design).
     skills: [m1-listings-vs-sales, m1-log-scale, m1-spread-and-averages, m1-flip-ev]
     selftest:
       - prompt: Why is the mean of raw prices a poor summary for a collection with one grail sale?
