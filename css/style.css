@@ -104,3 +104,22 @@ details summary { cursor: pointer; margin-top: .6rem; }
 .small, button.small { font-size: .85rem; }
 button.small { padding: .25rem .6rem; }
 @media (max-width: 600px) { #tutor { top: 0; width: 100vw; } }
+/* explain-code view */
+.xcode .xlines { background: var(--code); border-radius: 8px; padding: .5rem 0; overflow-x: auto;
+  font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; font-size: .88rem; line-height: 1.6; }
+.xl { display: flex; white-space: pre; }
+.xl code { flex: none; background: none; padding: 0 .8rem 0 .4rem; font-size: inherit; }
+.xno { flex: none; font: inherit; border: 0; background: none; color: var(--muted); padding: 0 .4rem 0 .6rem; cursor: pointer; border-radius: 0; }
+.xno:hover { color: var(--accent); text-decoration: underline; }
+.xt { cursor: pointer; border-radius: 3px; }
+.xt:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.xt.on { background: color-mix(in srgb, var(--accent) 30%, transparent); outline: 1px solid var(--accent); }
+.x-kw { color: #8a3ffc; font-weight: 600; }
+.x-str { color: #1f7a45; }
+.x-com { color: var(--muted); font-style: italic; }
+.x-num { color: #b45309; }
+@media (prefers-color-scheme: dark) { .x-kw { color: #c4a0ff; } .x-str { color: #7fd6a1; } .x-num { color: #f5b36a; } }
+.xbox { position: sticky; bottom: .5rem; margin-top: .5rem; background: var(--card); border: 1px solid var(--accent);
+  border-radius: 10px; padding: .6rem .9rem; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.xbox .lesson p { margin: .3rem 0; }
+.xhead code { font-weight: 600; }

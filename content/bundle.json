@@ -1775,5 +1775,815 @@
     "debrief": "It's a NO-GO only because the tax and terms check is honestly unchecked; every numeric check passes. Still read the numbers, not just the PASS lines: a DSR of about 0.8 means roughly a 1-in-5 chance the edge is luck, and \\$33 on a \\$500 bankroll over a month is small enough that one bad week could erase it. Passing the gate means \"allowed to start small\", not \"proven\". When your real log arrives, replace the synthetic block and rerun. If it fails, go back to the module that owns the failing check.\n"
    }
   }
+ },
+ "glossary": {
+  "sales": {
+   "kind": "data",
+   "text": "A pandas **DataFrame** (a table) of completed sales, one row per sale. Columns include `ts` (time), `collection`, `model`, `backdrop`, `symbol`, `mint` and `price_gram`. Loaded for you before your code runs."
+  },
+  "listings": {
+   "kind": "data",
+   "text": "A **DataFrame** of listings, one row per listing: `listed_at`, `list_price_gram`, `sold_at` (blank if it never sold in the window) and the gift's attributes."
+  },
+  "truth": {
+   "kind": "data",
+   "text": "A dictionary of the synthetic market's **hidden true values** (premiums, noise level, lemon ids...). Only exists on the sample data, so checks can tell whether a method recovered the truth."
+  },
+  "FEE": {
+   "kind": "data",
+   "text": "The marketplace fee as a fraction: `0.02` = 2% of every sale."
+  },
+  "check": {
+   "kind": "function",
+   "text": "`check(condition, message)` is the course's grader. If `condition` is true the check passes and shows `message` with a tick; otherwise it fails."
+  },
+  "DATASET": {
+   "kind": "data",
+   "text": "Which dataset is loaded: `\"sample\"` (synthetic market) or `\"mine\"` (your imported CSVs)."
+  },
+  "=": {
+   "kind": "syntax",
+   "text": "**Assignment**: store the value on the right under the name on the left. `n = len(sales)` makes `n` the number of sales. Not a test of equality (that's `==`)."
+  },
+  "==": {
+   "kind": "syntax",
+   "text": "**Equality test**: `True` if both sides are equal. On a column it compares every row: `sales.collection == \"Ice Comet\"` gives a True/False per row."
+  },
+  "!=": {
+   "kind": "syntax",
+   "text": "**Not equal**: `True` when the two sides differ."
+  },
+  "**": {
+   "kind": "syntax",
+   "text": "**Power**: `x ** 2` is x squared, `x ** 0.5` its square root."
+  },
+  "//": {
+   "kind": "syntax",
+   "text": "**Integer division**: divides and drops the remainder. `7 // 2` is `3`."
+  },
+  "%": {
+   "kind": "syntax",
+   "text": "**Remainder** (modulo): `7 % 2` is `1`. Inside a string like `\"%.2f\"` it is old-style formatting instead."
+  },
+  "@": {
+   "kind": "syntax",
+   "text": "**Matrix multiplication**: `X @ b` multiplies matrix `X` by vector `b`, giving one prediction per row."
+  },
+  "+=": {
+   "kind": "syntax",
+   "text": "**Add and store**: `total += x` means `total = total + x`. `-=`, `*=` and `/=` work the same way."
+  },
+  "&": {
+   "kind": "syntax",
+   "text": "**Element-wise AND** for True/False columns: `(a > 1) & (b < 5)` is True where both hold. The brackets are required."
+  },
+  "|": {
+   "kind": "syntax",
+   "text": "**Element-wise OR** for True/False columns: True where either side holds. Keep each side in brackets."
+  },
+  "~": {
+   "kind": "syntax",
+   "text": "**Element-wise NOT**: flips True/False in a column. `listings[~listings.sold]` keeps the unsold rows."
+  },
+  "[": {
+   "kind": "syntax",
+   "text": "**Square brackets** do three jobs: make a list (`[1, 2, 3]`), pick an item (`prices[0]` is the first; `prices[-1]` the last), or pick rows/columns of a table (`sales[\"price_gram\"]`, or `sales[sales.price_gram > 10]` to keep rows where the condition is True). `a[2:5]` is a **slice**: items 2, 3, 4."
+  },
+  "(": {
+   "kind": "syntax",
+   "text": "**Round brackets** call a function (`len(sales)`), group maths (`(a + b) / 2`), or make a tuple, a fixed group of values: `(lo, hi)`."
+  },
+  "{": {
+   "kind": "syntax",
+   "text": "**Curly brackets** make a dictionary: `{\"Ice Comet\": 12.5}` maps a key to a value. Read it back with `d[\"Ice Comet\"]`."
+  },
+  ":": {
+   "kind": "syntax",
+   "text": "A colon ends the first line of a block (`for`, `if`, `def`): the indented lines after it are the block. Inside brackets it means a slice (`a[:10]` is the first 10) or a key: value pair in a dictionary."
+  },
+  ",": {
+   "kind": "syntax",
+   "text": "Separates items or arguments. On the left of `=`, it **unpacks**: `lo, hi = 3, 7` sets both at once."
+  },
+  ".": {
+   "kind": "syntax",
+   "text": "**Attribute access**: `thing.name` gets something that belongs to `thing`: a column (`sales.price_gram`), a method (`sales.groupby(...)`), or a function in a library (`np.log`)."
+  },
+  "f\"": {
+   "kind": "syntax",
+   "text": "**f-string**: a string with `f` in front fills in values written in `{}`. `f\"n = {n}\"` prints `n = 42`. `{x:.2f}` shows 2 decimals, `{x:.0%}` shows a percentage."
+  },
+  "#": {
+   "kind": "syntax",
+   "text": "A **comment**: Python ignores everything after `#` on that line. It's a note for humans."
+  },
+  "_000": {
+   "kind": "syntax",
+   "text": "Underscores inside a number are just for readability: `10_000` is ten thousand."
+  },
+  "for": {
+   "kind": "syntax",
+   "text": "**Loop**: `for x in things:` runs the indented block once per item, with `x` set to each item in turn. `for i in range(5):` runs it 5 times with i = 0..4."
+  },
+  "in": {
+   "kind": "syntax",
+   "text": "In a `for` loop, `in` names what to loop over. Elsewhere it tests membership: `\"Ice Comet\" in names` is True if it's in the list."
+  },
+  "if": {
+   "kind": "syntax",
+   "text": "**Condition**: the indented block runs only when the test is True. `elif` adds another test; `else` covers everything left. Inline form: `a if test else b`."
+  },
+  "elif": {
+   "kind": "syntax",
+   "text": "\"else if\": tried only when the `if` above was False."
+  },
+  "else": {
+   "kind": "syntax",
+   "text": "Runs when the `if` (and any `elif`) tests were all False."
+  },
+  "def": {
+   "kind": "syntax",
+   "text": "**Defines a function**: a named, reusable block. `def ev(p, price):` makes a function taking two inputs; its body is the indented lines, and `return` sends back the answer."
+  },
+  "return": {
+   "kind": "syntax",
+   "text": "Ends a function and hands a value back to whoever called it."
+  },
+  "lambda": {
+   "kind": "syntax",
+   "text": "A tiny one-line function with no name: `lambda x: x * 2` doubles its input. Often passed to `.apply`, `.map` or `sorted(key=...)`."
+  },
+  "import": {
+   "kind": "syntax",
+   "text": "Loads a library so you can use it. `import numpy as np` loads numpy under the short name `np`."
+  },
+  "from": {
+   "kind": "syntax",
+   "text": "`from sklearn.linear_model import Ridge` loads just `Ridge` from that library, so you can write `Ridge()` directly."
+  },
+  "as": {
+   "kind": "syntax",
+   "text": "Gives an import a short nickname: `import pandas as pd`."
+  },
+  "None": {
+   "kind": "syntax",
+   "text": "Python's \"no value\". Functions that don't `return` anything give `None`."
+  },
+  "True": {
+   "kind": "syntax",
+   "text": "The yes value of a True/False (boolean) test."
+  },
+  "False": {
+   "kind": "syntax",
+   "text": "The no value of a True/False (boolean) test."
+  },
+  "is": {
+   "kind": "syntax",
+   "text": "Tests whether two things are the very same object. Mostly used as `x is None`."
+  },
+  "not": {
+   "kind": "syntax",
+   "text": "Flips a single True/False: `not done`. (For whole columns use `~`.)"
+  },
+  "and": {
+   "kind": "syntax",
+   "text": "True only if both sides are True. Works on single values; for columns use `&`."
+  },
+  "or": {
+   "kind": "syntax",
+   "text": "True if either side is True. Works on single values; for columns use `|`."
+  },
+  "continue": {
+   "kind": "syntax",
+   "text": "Inside a loop: skip the rest of this round and go to the next item."
+  },
+  "break": {
+   "kind": "syntax",
+   "text": "Inside a loop: stop the loop entirely."
+  },
+  "pass": {
+   "kind": "syntax",
+   "text": "Does nothing. A placeholder where Python needs at least one line."
+  },
+  "*": {
+   "kind": "syntax",
+   "text": "Multiplication. Before a name in a call (`f(*args)`) it unpacks a list into separate arguments; `**kw` unpacks a dictionary into named arguments."
+  },
+  "print": {
+   "kind": "builtin",
+   "text": "Shows values in the output box. `print(\"median:\", m)` prints both, separated by a space."
+  },
+  "round": {
+   "kind": "builtin",
+   "text": "`round(x, 2)` rounds to 2 decimal places."
+  },
+  "len": {
+   "kind": "builtin",
+   "text": "The number of items: rows in a table, elements in a list. `len(sales)` is the number of sales."
+  },
+  "range": {
+   "kind": "builtin",
+   "text": "`range(n)` counts 0, 1, ..., n-1. Mostly used in `for i in range(n):`."
+  },
+  "int": {
+   "kind": "builtin",
+   "text": "Converts to a whole number (dropping decimals): `int(3.9)` is 3."
+  },
+  "float": {
+   "kind": "builtin",
+   "text": "Converts to a decimal number. `float(x)` also turns numpy's `np.float64(1.5)` into a plain `1.5` for cleaner printing."
+  },
+  "str": {
+   "kind": "builtin",
+   "text": "Converts to text. `.str` on a pandas column gives text methods like `.str.startswith(\"Ice\")`."
+  },
+  "bool": {
+   "kind": "builtin",
+   "text": "Converts to True/False."
+  },
+  "dict": {
+   "kind": "builtin",
+   "text": "Makes a dictionary (key → value lookup). `dict(a=1, b=2)` is `{\"a\": 1, \"b\": 2}`."
+  },
+  "sorted": {
+   "kind": "builtin",
+   "text": "Returns a sorted copy of a list. `sorted(xs, key=f)` sorts by `f(x)`; add `reverse=True` for largest first."
+  },
+  "min": {
+   "kind": "builtin",
+   "text": "The smallest value. `min(a, b)` or `min(list)`."
+  },
+  "max": {
+   "kind": "builtin",
+   "text": "The largest value."
+  },
+  "zip": {
+   "kind": "builtin",
+   "text": "Walks two lists side by side: `for name, price in zip(names, prices):`."
+  },
+  "set": {
+   "kind": "builtin",
+   "text": "A collection with no duplicates, good for fast membership tests (`x in s`)."
+  },
+  "all": {
+   "kind": "builtin",
+   "text": "True if every item is True."
+  },
+  "any": {
+   "kind": "builtin",
+   "text": "True if at least one item is True."
+  },
+  "np": {
+   "kind": "library",
+   "text": "**numpy**, the number-crunching library: fast arrays and maths (`np.log`, `np.mean`, random numbers). Already imported as `np`."
+  },
+  "pd": {
+   "kind": "library",
+   "text": "**pandas**, the table library: DataFrames (tables) and Series (columns), with grouping, filtering and dates. Already imported as `pd`."
+  },
+  "plt": {
+   "kind": "library",
+   "text": "**matplotlib.pyplot**, the plotting library. Build a chart with `plt.hist`, `plt.plot`... then `plt.show()` displays it."
+  },
+  "sklearn": {
+   "kind": "library",
+   "text": "**scikit-learn**, the machine-learning library. The labs use its regression models (`Ridge`, `LinearRegression`). Loads the first time you import it."
+  },
+  "scipy": {
+   "kind": "library",
+   "text": "**SciPy**, scientific tools built on numpy. The labs use `scipy.sparse` for big, mostly-zero matrices."
+  },
+  "statistics": {
+   "kind": "library",
+   "text": "Python's built-in statistics module. The labs use its `NormalDist` for normal-distribution probabilities."
+  },
+  "np.random": {
+   "kind": "library",
+   "text": "numpy's random-number tools. Make a generator with `np.random.default_rng(seed)`."
+  },
+  "np.linalg": {
+   "kind": "library",
+   "text": "numpy's linear-algebra tools (solving equations, least squares)."
+  },
+  "scipy.sparse": {
+   "kind": "library",
+   "text": "Storage for matrices that are mostly zeros, like one-hot attribute columns. Much faster for big regressions."
+  },
+  "np.log": {
+   "kind": "function",
+   "text": "**Natural logarithm**, applied to every element. Prices → log-prices: multiplicative premiums become additive, and skewed prices look roughly normal (skill 1.2)."
+  },
+  "np.exp": {
+   "kind": "function",
+   "text": "**e to the power x**, the inverse of `np.log`. Turns log-prices back into prices."
+  },
+  "np.sqrt": {
+   "kind": "function",
+   "text": "Square root of every element."
+  },
+  "np.abs": {
+   "kind": "function",
+   "text": "Absolute value (drops the minus sign)."
+  },
+  "np.mean": {
+   "kind": "function",
+   "text": "Average of an array. `axis=0` averages down columns, `axis=1` across rows."
+  },
+  "np.median": {
+   "kind": "function",
+   "text": "Middle value. Robust to a single grail sale that would drag the mean."
+  },
+  "np.std": {
+   "kind": "function",
+   "text": "Standard deviation: typical distance from the mean. `ddof=1` uses n-1 in the denominator (the sample version)."
+  },
+  "np.percentile": {
+   "kind": "function",
+   "text": "`np.percentile(x, 5)` is the value below which 5% of the data falls."
+  },
+  "np.quantile": {
+   "kind": "function",
+   "text": "Like `np.percentile`, but with fractions: `np.quantile(x, 0.05)`."
+  },
+  "np.linspace": {
+   "kind": "function",
+   "text": "`np.linspace(a, b, n)`: n evenly spaced numbers from a to b. Handy for grids and plot x-axes."
+  },
+  "np.arange": {
+   "kind": "function",
+   "text": "`np.arange(n)`: 0, 1, ..., n-1 as an array (like `range`)."
+  },
+  "np.ones": {
+   "kind": "function",
+   "text": "An array filled with 1s. A column of ones is the intercept in a regression."
+  },
+  "np.zeros": {
+   "kind": "function",
+   "text": "An array filled with 0s."
+  },
+  "np.empty": {
+   "kind": "function",
+   "text": "An array of the given size with junk values, to be filled in later."
+  },
+  "np.array": {
+   "kind": "function",
+   "text": "Turns a list into a numpy array, so maths applies to every element at once."
+  },
+  "np.asarray": {
+   "kind": "function",
+   "text": "Like `np.array`, without copying if it's already an array."
+  },
+  "np.sort": {
+   "kind": "function",
+   "text": "Sorted copy of an array, smallest first. Order statistics (skill 2.3) come from this."
+  },
+  "np.maximum": {
+   "kind": "function",
+   "text": "Element-wise larger of two arrays. `np.maximum.accumulate(x)` is the running maximum (used for drawdowns)."
+  },
+  "np.cumsum": {
+   "kind": "function",
+   "text": "Running total: `[1, 2, 3]` → `[1, 3, 6]`. Turns per-trade P&L into an equity curve."
+  },
+  "np.argmax": {
+   "kind": "function",
+   "text": "The **position** of the largest value (not the value itself)."
+  },
+  "np.argmin": {
+   "kind": "function",
+   "text": "The position of the smallest value."
+  },
+  "np.unravel_index": {
+   "kind": "function",
+   "text": "Converts a flat position into (row, column) for a 2-D grid. Used to find which grid cell was best."
+  },
+  "np.corrcoef": {
+   "kind": "function",
+   "text": "Correlation matrix. `np.corrcoef(a, b)[0, 1]` is the correlation between a and b (−1 to 1)."
+  },
+  "np.average": {
+   "kind": "function",
+   "text": "Average with optional `weights=`: heavier weights count more."
+  },
+  "np.clip": {
+   "kind": "function",
+   "text": "Limits values to a range: `np.clip(x, 0, 1)` turns −0.2 into 0 and 1.3 into 1."
+  },
+  "np.square": {
+   "kind": "function",
+   "text": "Squares every element."
+  },
+  "np.ceil": {
+   "kind": "function",
+   "text": "Rounds up to the next whole number."
+  },
+  "np.nan": {
+   "kind": "function",
+   "text": "\"Not a number\", the marker for a missing value."
+  },
+  "np.c_": {
+   "kind": "function",
+   "text": "Glues arrays together as **columns**: `np.c_[np.ones(n), x]` makes a 2-column matrix."
+  },
+  "np.r_": {
+   "kind": "function",
+   "text": "Glues arrays together end to end, as one longer array."
+  },
+  "np.linalg.lstsq": {
+   "kind": "function",
+   "text": "**Least squares**: finds coefficients b that make `X @ b` as close as possible to y. This is ordinary linear regression. `[0]` takes the coefficients from what it returns; `rcond=None` just silences a warning."
+  },
+  "np.random.default_rng": {
+   "kind": "function",
+   "text": "Makes a random-number generator. Passing a seed (`default_rng(0)`) makes results repeatable."
+  },
+  "np.unique": {
+   "kind": "function",
+   "text": "The distinct values, sorted."
+  },
+  ".mean": {
+   "kind": "method",
+   "text": "Average. On a column: the mean of that column. After `groupby`: one mean per group."
+  },
+  ".median": {
+   "kind": "method",
+   "text": "Middle value (per group after `groupby`)."
+  },
+  ".std": {
+   "kind": "method",
+   "text": "Standard deviation: typical distance from the mean. pandas uses n-1 by default; numpy needs `ddof=1` for that."
+  },
+  ".var": {
+   "kind": "method",
+   "text": "Variance, the standard deviation squared."
+  },
+  ".sum": {
+   "kind": "method",
+   "text": "Total. On True/False values it counts the Trues."
+  },
+  ".min": {
+   "kind": "method",
+   "text": "Smallest value."
+  },
+  ".max": {
+   "kind": "method",
+   "text": "Largest value."
+  },
+  ".abs": {
+   "kind": "method",
+   "text": "Absolute value of every element."
+  },
+  ".round": {
+   "kind": "method",
+   "text": "Rounds every element: `.round(2)`."
+  },
+  ".log": {
+   "kind": "method",
+   "text": "Natural log (see `np.log`)."
+  },
+  ".exp": {
+   "kind": "method",
+   "text": "e to the power x (see `np.exp`)."
+  },
+  ".sqrt": {
+   "kind": "method",
+   "text": "Square root (see `np.sqrt`)."
+  },
+  ".normal": {
+   "kind": "method",
+   "text": "`rng.normal(mean, sd, size)`: random draws from a normal (bell-curve) distribution. Used to simulate noise."
+  },
+  ".standard_normal": {
+   "kind": "method",
+   "text": "Random draws from the standard normal: mean 0, sd 1."
+  },
+  ".standard_t": {
+   "kind": "method",
+   "text": "Random draws from a Student-t distribution: like the normal but with fatter tails (more extreme values)."
+  },
+  ".uniform": {
+   "kind": "method",
+   "text": "`rng.uniform(a, b)`: a random number equally likely anywhere between a and b. Used for random poll delays."
+  },
+  ".integers": {
+   "kind": "method",
+   "text": "Random whole numbers: `rng.integers(0, n, size)`."
+  },
+  ".choice": {
+   "kind": "method",
+   "text": "Random picks from an array. `rng.choice(x, size=len(x), replace=True)` resamples with replacement: the core of the bootstrap (skill 2.4)."
+  },
+  ".random": {
+   "kind": "method",
+   "text": "Random numbers between 0 and 1. `rng.random() < p` is True with probability p."
+  },
+  ".to_numpy": {
+   "kind": "method",
+   "text": "Converts a pandas column or table to a plain numpy array: faster maths, no index."
+  },
+  ".values": {
+   "kind": "method",
+   "text": "The data as a numpy array (older spelling of `.to_numpy()`). On a dictionary: its values."
+  },
+  ".astype": {
+   "kind": "method",
+   "text": "Converts the type: `.astype(float)` makes numbers decimals, `.astype(int)` turns True/False into 1/0."
+  },
+  ".copy": {
+   "kind": "method",
+   "text": "An independent copy, so changing it doesn't change the original table."
+  },
+  ".groupby": {
+   "kind": "method",
+   "text": "**Split into groups** by a column, then summarise each: `sales.groupby(\"collection\").price_gram.median()` gives one median per collection."
+  },
+  ".agg": {
+   "kind": "method",
+   "text": "Several summaries at once after `groupby`: `.agg(n=(\"price_gram\", \"size\"), med=(\"price_gram\", \"median\"))`."
+  },
+  ".apply": {
+   "kind": "method",
+   "text": "Runs a function on each row, column or group."
+  },
+  ".map": {
+   "kind": "method",
+   "text": "Replaces each value using a dictionary or function: `col.map({\"Rare\": 1})`."
+  },
+  ".rename": {
+   "kind": "method",
+   "text": "Renames columns or a Series: `.rename(\"premium\")`."
+  },
+  ".fillna": {
+   "kind": "method",
+   "text": "Fills missing values: `.fillna(0)`."
+  },
+  ".dropna": {
+   "kind": "method",
+   "text": "Drops rows with missing values."
+  },
+  ".isna": {
+   "kind": "method",
+   "text": "True where a value is missing."
+  },
+  ".notna": {
+   "kind": "method",
+   "text": "True where a value is present. `listings.sold_at.notna()` marks listings that sold."
+  },
+  ".unique": {
+   "kind": "method",
+   "text": "The distinct values in a column."
+  },
+  ".value_counts": {
+   "kind": "method",
+   "text": "How many times each value appears, most common first."
+  },
+  ".sort_values": {
+   "kind": "method",
+   "text": "Sorts rows by a column: `.sort_values(\"ts\")`."
+  },
+  ".sort": {
+   "kind": "method",
+   "text": "Sorts a list or array in place."
+  },
+  ".first": {
+   "kind": "method",
+   "text": "The first value in each group."
+  },
+  ".diff": {
+   "kind": "method",
+   "text": "Difference from the previous row: today minus yesterday."
+  },
+  ".cumsum": {
+   "kind": "method",
+   "text": "Running total down the column."
+  },
+  ".iterrows": {
+   "kind": "method",
+   "text": "Loops over a table one row at a time: `for i, row in df.iterrows():`. Simple but slow."
+  },
+  ".items": {
+   "kind": "method",
+   "text": "Loops over key, value pairs of a dictionary or Series."
+  },
+  ".assign": {
+   "kind": "method",
+   "text": "Returns a copy of the table with new columns added: `.assign(log_p=np.log(df.price_gram))`."
+  },
+  ".loc": {
+   "kind": "method",
+   "text": "Picks rows/columns by label or condition: `df.loc[df.flag, \"price_gram\"]`. Also used to set values."
+  },
+  ".index": {
+   "kind": "method",
+   "text": "The row labels of a table or Series."
+  },
+  ".columns": {
+   "kind": "method",
+   "text": "The column names of a table."
+  },
+  ".shape": {
+   "kind": "method",
+   "text": "Size as (rows, columns)."
+  },
+  ".T": {
+   "kind": "method",
+   "text": "Transpose: rows become columns."
+  },
+  ".dt": {
+   "kind": "method",
+   "text": "Date tools for a datetime column: `.dt.days`, `.dt.normalize()`, `.dt.date`."
+  },
+  ".days": {
+   "kind": "method",
+   "text": "Whole days in a time gap (Timedelta)."
+  },
+  ".date": {
+   "kind": "method",
+   "text": "Just the calendar date part of a timestamp."
+  },
+  ".normalize": {
+   "kind": "method",
+   "text": "Rounds a timestamp down to midnight, so all sales on one day share a value."
+  },
+  ".str": {
+   "kind": "method",
+   "text": "Text tools for a text column: `.str.startswith(\"x\")`, `.str.lower()`."
+  },
+  ".startswith": {
+   "kind": "method",
+   "text": "True if the text begins with the given prefix."
+  },
+  ".append": {
+   "kind": "method",
+   "text": "Adds one item to the end of a list."
+  },
+  ".extend": {
+   "kind": "method",
+   "text": "Adds every item of another list to the end."
+  },
+  ".get": {
+   "kind": "method",
+   "text": "Dictionary lookup that returns a default instead of an error: `d.get(k, 0)`."
+  },
+  ".fit": {
+   "kind": "method",
+   "text": "**Trains** a model on data: `model.fit(X, y)` learns coefficients from features X and targets y."
+  },
+  ".predict": {
+   "kind": "method",
+   "text": "Uses a trained model to predict y for new rows of X."
+  },
+  ".cdf": {
+   "kind": "method",
+   "text": "Cumulative probability: `NormalDist().cdf(z)` is P(Z ≤ z)."
+  },
+  ".inv_cdf": {
+   "kind": "method",
+   "text": "Inverse of `cdf`: `NormalDist().inv_cdf(0.95)` ≈ 1.645, the z with 95% below it."
+  },
+  ".hist": {
+   "kind": "method",
+   "text": "Histogram: bars showing how many values fall in each range. `bins=40` sets the number of bars."
+  },
+  ".plot": {
+   "kind": "method",
+   "text": "Line plot: `plt.plot(x, y)`."
+  },
+  ".scatter": {
+   "kind": "method",
+   "text": "Dots at (x, y) points."
+  },
+  ".xlabel": {
+   "kind": "method",
+   "text": "Label for the x-axis."
+  },
+  ".ylabel": {
+   "kind": "method",
+   "text": "Label for the y-axis."
+  },
+  ".title": {
+   "kind": "method",
+   "text": "Chart title."
+  },
+  ".set_title": {
+   "kind": "method",
+   "text": "Title for one sub-chart (an `ax`)."
+  },
+  ".legend": {
+   "kind": "method",
+   "text": "Shows the key of which line is which (from each plot's `label=`)."
+  },
+  ".axvline": {
+   "kind": "method",
+   "text": "A vertical line at an x value, e.g. to mark a median."
+  },
+  ".axhline": {
+   "kind": "method",
+   "text": "A horizontal line at a y value."
+  },
+  ".subplots": {
+   "kind": "method",
+   "text": "Makes a figure with several charts: `fig, ax = plt.subplots(1, 2, figsize=(10, 4))` gives two side by side."
+  },
+  ".show": {
+   "kind": "method",
+   "text": "Draws the finished chart in the output box."
+  },
+  ".contour": {
+   "kind": "method",
+   "text": "Contour lines of a 2-D grid, like a topographic map."
+  },
+  ".csr_matrix": {
+   "kind": "method",
+   "text": "A sparse matrix: stores only the non-zero entries."
+  },
+  "pd.DataFrame": {
+   "kind": "function",
+   "text": "Makes a table. `pd.DataFrame({\"a\": [1, 2], \"b\": [3, 4]})` has columns a and b."
+  },
+  "pd.Series": {
+   "kind": "function",
+   "text": "Makes a single labelled column."
+  },
+  "pd.concat": {
+   "kind": "function",
+   "text": "Stacks tables or columns together: `pd.concat([a, b])` (rows) or `axis=1` (side by side)."
+  },
+  "pd.get_dummies": {
+   "kind": "function",
+   "text": "**One-hot encoding**: turns a text column like backdrop into 0/1 columns, one per value, so a regression can give each its own premium (skill 3.2). `drop_first=True` drops one as the baseline."
+  },
+  "pd.Timedelta": {
+   "kind": "function",
+   "text": "A length of time: `pd.Timedelta(hours=1)`, `pd.Timedelta(days=7)`. Add it to timestamps."
+  },
+  "pd.cut": {
+   "kind": "function",
+   "text": "Puts numbers into bins (ranges), e.g. mint numbers into 1–10, 11–100, ..."
+  },
+  "pd.to_datetime": {
+   "kind": "function",
+   "text": "Turns text like \"2026-12-01 14:00\" into real timestamps."
+  },
+  "Ridge": {
+   "kind": "function",
+   "text": "**Ridge regression** from scikit-learn: least squares plus a penalty that shrinks coefficients toward 0, which tames noisy estimates for rare attributes (skill 3.4). `Ridge(alpha=...)`: bigger alpha = more shrinkage."
+  },
+  "LinearRegression": {
+   "kind": "function",
+   "text": "Ordinary least-squares regression from scikit-learn, with no penalty."
+  },
+  "NormalDist": {
+   "kind": "function",
+   "text": "A normal distribution object from `statistics`. `NormalDist()` is mean 0, sd 1; it has `.cdf` and `.inv_cdf`."
+  },
+  "axis": {
+   "kind": "syntax",
+   "text": "Which direction to work along: `axis=0` down the rows (one result per column), `axis=1` across the columns (one result per row)."
+  },
+  "ddof": {
+   "kind": "syntax",
+   "text": "\"Delta degrees of freedom\": `ddof=1` divides by n-1 instead of n, the usual sample standard deviation."
+  },
+  "bins": {
+   "kind": "syntax",
+   "text": "How many bars a histogram has."
+  },
+  "size": {
+   "kind": "syntax",
+   "text": "How many random numbers to draw (or the shape of the array)."
+  },
+  "alpha": {
+   "kind": "syntax",
+   "text": "In `Ridge`: penalty strength. In a plot: transparency (0 invisible, 1 solid)."
+  },
+  "label": {
+   "kind": "syntax",
+   "text": "The name shown for this line in the chart legend."
+  },
+  "figsize": {
+   "kind": "syntax",
+   "text": "Chart size in inches: `(width, height)`."
+  },
+  "dtype": {
+   "kind": "syntax",
+   "text": "The data type of an array: `float`, `int`, `bool`..."
+  },
+  "rcond": {
+   "kind": "syntax",
+   "text": "A technical setting of `lstsq`; `rcond=None` uses the current default and silences a warning."
+  },
+  "replace": {
+   "kind": "syntax",
+   "text": "In `rng.choice`: `replace=True` lets the same item be picked more than once (resampling)."
+  },
+  ".clip": {
+   "kind": "method",
+   "text": "Limits values to a range: `.clip(lower=0)` turns negatives into 0."
+  },
+  ".accumulate": {
+   "kind": "method",
+   "text": "`np.maximum.accumulate(x)` is the running maximum: the highest value so far at each point. Equity minus its running maximum is the drawdown."
+  }
  }
 }

@@ -104,11 +104,16 @@ def main():
                     fail(f"{sid}: prereq {p} must come earlier in the course")
             skills[sid] = meta
     course["skills"] = skills
+    gloss = load_yaml(ROOT / "content" / "glossary.yaml")
+    for k, v in gloss.items():
+        if v.get("kind") not in ("syntax", "builtin", "library", "function", "method", "data") or not v.get("text"):
+            fail(f"glossary {k!r}: needs a valid kind and text")
+    course["glossary"] = gloss
     out = ROOT / "content" / "bundle.json"
     out.write_text(json.dumps(course, ensure_ascii=False, indent=1), encoding="utf-8")
     n_items = sum(len(s["items"]) for s in skills.values())
     n_labs = sum(1 for s in skills.values() if "lab" in s)
-    print(f"OK: {len(course['modules'])} modules, {len(skills)} skills, {n_items} items, {n_labs} labs -> {out.relative_to(ROOT)}")
+    print(f"OK: {len(course['modules'])} modules, {len(skills)} skills, {n_items} items, {n_labs} labs, {len(gloss)} glossary terms -> {out.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

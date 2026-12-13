@@ -47,6 +47,18 @@ export function setContext(key, fn) {
   else if (!panel.hidden) drawChat();
 }
 
+// Open the panel and ask `q` (used by the code explainer). If no tutor is ready yet,
+// the question waits in the box until one is.
+export async function askAbout(q) {
+  ensureUI();
+  if (!getContext) return;
+  panel.hidden = false;
+  await open();
+  $("#t-q").value = q;
+  if (bridge || engineModel) ask();
+  else $("#t-q").focus();
+}
+
 function hasWebGPU() { return typeof navigator !== "undefined" && "gpu" in navigator; }
 
 async function gpuInfo() {

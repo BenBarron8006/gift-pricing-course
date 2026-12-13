@@ -2,6 +2,7 @@
 
     python tools/tutor_bridge.py            # then open http://localhost:8000
     python tools/tutor_bridge.py --port 8123
+    python tools/tutor_bridge.py --app      # desktop-app mode (what the shortcut runs)
 
 Each question runs `claude -p` (the Claude Code CLI), so it uses whatever
 Claude Code is signed in with: your Claude subscription. ANTHROPIC_API_KEY is
@@ -25,6 +26,10 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
+import urllib.request
+import zipfile
+import io
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -33,10 +38,19 @@ ROOT = Path(__file__).resolve().parent.parent
 MODELS = {"haiku", "sonnet", "opus"}
 MAX_BODY = 200_000
 TIMEOUT_S = 180
+LAST_SEEN = [time.time()]  # last request from an open course page (pages ping every 30 s)
 
 
 def claude_path() -> str | None:
-    return shutil.which("claude")
+    found = shutil.which("claude")
+    if found:
+        return found
+    # The native installer puts it here but doesn't always add it to PATH.
+    for name in ("claude.exe", "claude"):
+        p = Path.home() / ".local" / "bin" / name
+        if p.exists():
+            return str(p)
+    return None
 
 
 def transcript(messages: list[dict]) -> str:
@@ -82,6 +96,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        LAST_SEEN[0] = time.time()
+        if self.path == "/api/ping":
+            self.send_response(204)
+            self.end_headers()
+            return
         if self.path == "/api/tutor/health":
             path = claude_path()
             return self._json(200, {"ok": bool(path), "claude": bool(path), "models": sorted(MODELS)})
@@ -177,10 +196,100 @@ class Handler(SimpleHTTPRequestHandler):
                     proc.kill()
 
 
+REPO = "BenBarron8006/gift-pricing-course"
+
+
+def self_update(log) -> None:
+    """Pull the latest course from GitHub if it changed. Silent and skipped when offline."""
+    stamp = ROOT / ".version"
+    try:
+        req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits/main",
+                                     headers={"Accept": "application/vnd.github.sha", "User-Agent": "gift-course-app"})
+        sha = urllib.request.urlopen(req, timeout=6).read().decode().strip()
+        if stamp.exists() and stamp.read_text().strip() == sha:
+            return
+        data = urllib.request.urlopen(
+            urllib.request.Request(f"https://codeload.github.com/{REPO}/zip/{sha}", headers={"User-Agent": "gift-course-app"}),
+            timeout=60).read()
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for info in z.infolist():
+                rel = info.filename.split("/", 1)[1] if "/" in info.filename else ""
+                if not rel or info.is_dir() or ".." in Path(rel).parts:
+                    continue
+                dest = ROOT / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(z.read(info))
+        stamp.write_text(sha)
+        log(f"updated to {sha[:7]}")
+    except Exception as e:  # offline, rate-limited, etc.: keep the current copy
+        log(f"update skipped: {e}")
+
+
+def find_browser() -> str | None:
+    """Edge ships with Windows; Chrome works too. Either can open a bare app window."""
+    local = os.environ.get("LOCALAPPDATA", "")
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        os.path.join(local, r"Google\Chrome\Application\chrome.exe"),
+    ]
+    for c in candidates:
+        if c and os.path.exists(c):
+            return c
+    for name in ("msedge", "google-chrome", "chromium", "chrome"):
+        if shutil.which(name):
+            return shutil.which(name)
+    return None
+
+
+def already_running(port: int) -> bool:
+    try:
+        return urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tutor/health", timeout=1).status == 200
+    except Exception:
+        return False
+
+
+def run_app(port: int) -> None:
+    """One window: start the server, open the course as its own app window, stop when it closes."""
+    data_dir = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "GiftPricingCourse"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    logf = open(data_dir / "app.log", "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = logf  # pythonw has no console
+    log = lambda m: logf.write(time.strftime("%Y-%m-%d %H:%M:%S ") + m + "\n")
+    url = f"http://localhost:{port}/"
+    browser = find_browser()
+    profile = data_dir / "window"
+    args = [f"--app={url}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--window-size=1300,900"]
+    if already_running(port):
+        if browser:
+            subprocess.Popen([browser, *args])
+        return
+    srv = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log(f"serving {url}; claude: {claude_path()}; browser: {browser}")
+    # Update in the background; changes show up the next time the app opens.
+    threading.Thread(target=self_update, args=(log,), daemon=True).start()
+    if browser:
+        subprocess.Popen([browser, *args]).wait()
+    else:
+        import webbrowser
+        webbrowser.open(url)
+    # The browser process may exit early (handed off to another process), so the real signal
+    # is the page's heartbeat: stop once no page has pinged for 90 seconds.
+    while time.time() - LAST_SEEN[0] < 90:
+        time.sleep(5)
+    srv.shutdown()
+    log("window closed, stopped")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--app", action="store_true", help="open as a desktop app window, update first, stop when it closes")
     args = ap.parse_args()
+    if args.app:
+        return run_app(args.port)
     if not claude_path():
         print("warning: `claude` not found on PATH; the tutor will say so until you install Claude Code.")
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), partial(Handler, directory=str(ROOT)))

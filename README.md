@@ -5,6 +5,16 @@ A personal study site for **pricing and trading thin digital markets** (Telegram
 - **Sandbox half:** every lab runs on a synthetic market (`data/sample_*.csv`) whose true prices are known, so checks can tell you whether a method recovered the truth.
 - **Real half:** import your own logger CSVs on the Data page. They're stored only in your browser (IndexedDB) and never uploaded.
 
+## Install as a desktop app (Windows)
+
+Paste this into PowerShell once:
+
+```powershell
+irm https://raw.githubusercontent.com/BenBarron8006/gift-pricing-course/main/install.ps1 | iex
+```
+
+It installs Claude Code if needed, copies the course to `%LOCALAPPDATA%\GiftPricingCourse`, and adds a **Gift Pricing Course** icon to the desktop and Start menu. The icon opens the course in its own window (Edge or Chrome app mode) with the Claude tutor working, and nothing else to keep open. It updates itself from GitHub when opened and stops when you close the window. Your progress is stored in that window's browser profile; use Data → Export/Import to move it.
+
 ## Run locally
 
 No build step. Any static server works:
@@ -30,6 +40,10 @@ On Windows you can double-click `start-tutor.bat` instead; it opens the browser 
 This serves the site and answers each question with `claude -p` (Sonnet or Haiku, your choice in the panel), so it counts against your Claude plan's usage, not an API bill. It strips `ANTHROPIC_API_KEY` so it can't fall back to a paid key, and gives Claude no tools and an empty folder. It listens on 127.0.0.1 only and refuses requests from other sites. The public GitHub Pages copy can't reach it, so use the localhost URL when you want Claude.
 
 **Small model on your own GPU (fallback).** Anywhere else, the tutor offers Qwen3.5 4B or 2B through [WebLLM](https://github.com/mlc-ai/web-llm) (vendored in `vendor/web-llm.mjs`). It's free and fully offline after a one-time download of 1.3 to 2.5 GB. It needs WebGPU and a strong GPU, though: on laptops with integrated graphics it is slow and can bog down the whole machine.
+
+## Code explanations
+
+Every lab, solution and the Sandbox has an **Explain code** button. It shows the code with each name, keyword and symbol clickable: libraries, functions and methods come from `content/glossary.yaml` (plain-English notes), and your own variables show the lines where they're set. Clicking a line number asks the tutor to explain that line piece by piece.
 
 ## Content
 

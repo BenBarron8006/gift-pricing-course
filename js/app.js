@@ -3,6 +3,7 @@ import * as store from "./store.js";
 import * as py from "./py.js";
 import { renderItem, materialize } from "./quiz.js";
 import * as tutor from "./tutor.js";
+import { mountExplain } from "./explain.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $("#main");
@@ -17,6 +18,11 @@ const REQUIRED = {
   sales: ["ts", "collection", "model", "backdrop", "symbol", "price_gram"],
   listings: ["listed_at", "collection", "model", "backdrop", "symbol", "list_price_gram"],
 };
+
+// When served by tools/tutor_bridge.py (the desktop app), tell it the window is still open.
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  setInterval(() => fetch("/api/ping", { cache: "no-store" }).catch(() => {}), 30000);
+}
 
 async function boot() {
   C = await fetch("content/bundle.json").then((r) => r.json());
@@ -202,6 +208,20 @@ function editor(textarea, onRun) {
   requestAnimationFrame(fit);
 }
 
+// Toggle between editing the code and the clickable "explain" view of it.
+function explainToggle(code) {
+  const btn = $("#explain");
+  const view = $("#xview");
+  btn.addEventListener("click", () => {
+    const on = view.hidden;
+    if (on) mountExplain(view, code.value, { glossary: C.glossary, ask: tutor.askAbout });
+    view.hidden = !on;
+    code.hidden = on;
+    btn.textContent = on ? "Back to editing" : "Explain code";
+    btn.classList.toggle("primary", on);
+  });
+}
+
 async function runInto(out, code, opts = {}) {
   out.innerHTML = "";
   out.classList.add("running");
@@ -285,15 +305,17 @@ function viewSkill(s) {
         <label class="predict"><strong>Predict first.</strong> ${inline(lab.predict)}
           <textarea rows="2" id="predict" placeholder="Write your guess before you run anything.">${esc(store.get().predictions[s.id] || "")}</textarea></label>
         <textarea class="code" id="code" spellcheck="false">${esc(lab.starter)}</textarea>
+        <div id="xview" hidden></div>
         <div class="row">
           <button class="primary" id="run">Run</button>
           <span class="muted">Ctrl/⌘ + Enter</span>
+          <button class="ghost" id="explain" title="Click any part of the code to see what it means">Explain code</button>
           <button class="ghost" id="resetcode">Reset code</button>
           <button class="ghost" id="solution" hidden>Show solution</button>
         </div>
         <div class="out" id="out"></div>
         <div id="checks"></div>
-        <details id="soldetails" hidden><summary>Solution</summary><pre class="sol">${esc(lab.solution || "")}</pre>
+        <details id="soldetails" hidden><summary>Solution</summary><div id="solx"></div>
           ${lab.debrief ? `<div class="lesson">${render(lab.debrief)}</div>` : ""}</details>
       </div>` : ""}
     <h2>Notes</h2>
@@ -356,7 +378,12 @@ function viewSkill(s) {
     editor(code, doRun);
     $("#run").addEventListener("click", doRun);
     $("#resetcode").addEventListener("click", () => { code.value = lab.starter; code.dispatchEvent(new Event("input")); });
-    $("#solution").addEventListener("click", () => { $("#soldetails").hidden = false; $("#soldetails").open = true; });
+    $("#solution").addEventListener("click", () => {
+      $("#soldetails").hidden = false;
+      $("#soldetails").open = true;
+      mountExplain($("#solx"), lab.solution || "", { glossary: C.glossary, ask: tutor.askAbout });
+    });
+    explainToggle(code);
   }
 
   tutor.setContext("s/" + s.id, () => skillContext(s, m));
@@ -445,7 +472,9 @@ function viewSandbox() {
   main.innerHTML = `<h1>Sandbox</h1>
     <p class="muted">Free Python with <code>sales</code>, <code>listings</code>${store.get().dataset === "sample" ? ", <code>truth</code>" : ""}, <code>np</code>, <code>pd</code>, <code>plt</code> and <code>FEE</code> loaded. Variables persist between runs; reload the page to clear them. Data: <strong>${store.get().dataset === "sample" ? "synthetic sample" : "your data"}</strong> (<a href="#/data">change</a>). scipy, scikit-learn and statsmodels load when you import them.</p>
     <textarea class="code" id="code" spellcheck="false">${esc(saved)}</textarea>
+    <div id="xview" hidden></div>
     <div class="row"><button class="primary" id="run">Run</button><span class="muted">Ctrl/⌘ + Enter</span>
+      <button class="ghost" id="explain">Explain code</button>
       <button class="ghost" id="clear">Reset to example</button></div>
     <div class="out" id="out"></div>`;
   const code = $("#code");
@@ -453,6 +482,7 @@ function viewSandbox() {
   editor(code, go);
   code.addEventListener("input", () => localStorage.setItem("giftcourse.sandbox", code.value));
   $("#run").addEventListener("click", go);
+  explainToggle(code);
   tutor.setContext("sandbox", () => {
     const out = $("#out")?.innerText.trim();
     return `Page: free Python sandbox (not tied to one lesson). Variables persist between runs.\nData: ${store.get().dataset === "sample" ? "synthetic sample market (truth available as \`truth\`)" : "the student's own data"}.\nVariables: sales, listings, np, pd, plt, FEE = 0.02.\nCourse modules: ${C.modules.map((x) => `${x.num} ${x.title}`).join("; ")}.\n\nStudent's code:\n\`\`\`python\n${code.value}\n\`\`\`\n\n${out ? "Last output (truncated):\n" + out.slice(-2500) : "Not run yet."}`;
