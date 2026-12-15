@@ -53,3 +53,34 @@ try:
     The refit still lags a little: its center is always `window` days old. Can you change `make_interval` to fix that?
 notice: |
   Conformal's guarantee needs exchangeability: tomorrow's sales must look like the calibration sales. Drift breaks it, and the miss grows with how stale the fit is. Refitting on a recent window trades a little noise for much less bias. In a market with hype cycles, *always* grade intervals on later days, never on the days you calibrated on.
+walkthrough:
+  - lines: 5
+    text: |
+      **Settings.** How much the price drifts per day (0.01 is about 1% a day), how many days of sales are used to calibrate the interval, and whether the interval is built once or rebuilt every day. `level = 0.9` is the target: 90% of sales should land inside.
+  - lines: 4
+    text: |
+      **A fake market.** `simulate_market` is the course's fake collection (lesson 0.6). Here it has 90 days, 25 sales a day, a steady drift, and only one model so nothing else changes the price. It's a table with columns like `day` and `price`. `log_price` is the log of every price.
+  - lines: 6
+    text: |
+      **Build one interval (split conformal).** Two batches of past sales:
+
+      1. The **training** batch picks a center: its median log price.
+      2. The **calibration** batch measures how far real sales land from that center. Sort those distances.
+      3. Take the distance that 90% of them fall within. `rank_k` is its position in the sorted list; the `(n + 1)` and `np.ceil` (round up) are a small correction that makes the 90% guarantee hold exactly.
+
+      The interval is center ± that distance. If the future behaves like the calibration batch, 90% of new sales land inside.
+  - lines: 13
+    text: |
+      **Walk through days 30 to 89.** For each day:
+
+      - "fit once": always use the same windows, just before day 30.
+      - "refit daily": use the most recent two windows before *today*: training first, then calibration.
+
+      `(market.day >= a) & (market.day < b)` is True for sales between day a and day b (lesson 0.3's `&`). Then build the interval, take today's sales, and record for each one whether it landed inside (`np.abs(...) <= half_width`).
+
+      At the end, `pd.concat` stacks the daily tables and `.groupby("day").inside.mean()` gives each day's share inside: the coverage.
+  - lines: 8
+    text: |
+      **Results.** Overall coverage and the last 10 days' coverage. `.rolling(5, min_periods=1).mean()` smooths the daily coverage with a 5-day moving average, and pandas' `.plot()` draws it. The dashed line is the 90% target.
+
+      With drift at 0, both methods stay near 90%. With drift, "fit once" slides further from 90% every day. "refit daily" recovers most of it. Short windows track the drift but are noisier; long ones lag behind.

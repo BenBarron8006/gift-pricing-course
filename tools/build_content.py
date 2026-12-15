@@ -14,8 +14,11 @@ Layout (follows StudyQuest D5 section 4: one folder per skill):
 
 Run:  python tools/build_content.py [course-id]
 """
+import ast
 import json
+import re
 import sys
+import textwrap
 from pathlib import Path
 
 import yaml
@@ -77,6 +80,24 @@ def check_walkthrough(steps, code, where):
         total += st["lines"]
     if total != n_lines:
         fail(f"{where}: walkthrough steps cover {total} lines but the code has {n_lines}")
+    # Each step runs on its own (after the earlier steps), so it must be complete Python,
+    # and a picture can't be split across steps: earlier steps' figures are closed first.
+    lines, start = code.rstrip("\n").split("\n"), 0
+    draw = re.compile(r"plt\.(subplots|figure|hist|plot|scatter|bar|loglog|semilogy|imshow|fill_between|axvline|axhline|step|errorbar)\(")
+    for i, st in enumerate(steps):
+        chunk = "\n".join(lines[start:start + st["lines"]])
+        start += st["lines"]
+        try:
+            ast.parse(textwrap.dedent(chunk) if chunk.strip() else "pass")
+        except SyntaxError as e:
+            fail(f"{where}: walkthrough step {i + 1} isn't complete Python on its own ({e.msg}, line {start - st['lines'] + (e.lineno or 1)}). Move its boundary out of the indented block.")
+        if chunk[:1] in (" ", "\t"):
+            fail(f"{where}: walkthrough step {i + 1} starts inside an indented block")
+        uses_plot = re.search(r"\baxes\b|\bax\b|\bfig\b|plt\.(show|legend|xlabel|ylabel|title|yscale|xscale|ylim|xlim)\(", chunk)
+        if uses_plot and not draw.search(chunk) and "subplots" not in chunk:
+            fail(f"{where}: walkthrough step {i + 1} finishes a picture started in an earlier step; keep a picture's lines in one step")
+        if re.search(r"\baxes\b|\bax\b", chunk) and "subplots" not in chunk:
+            fail(f"{where}: walkthrough step {i + 1} uses axes made in an earlier step; keep a picture's lines in one step")
 
 
 def main():

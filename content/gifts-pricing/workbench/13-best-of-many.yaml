@@ -43,3 +43,20 @@ try:
     Give one strategy a real edge (add `daily_returns[0] += 0.002`) and see whether it still wins against 2000 lucky ones.
 notice: |
   The maximum of N noisy Sharpe ratios grows like $\sqrt{2\ln N}$, so trying enough variants guarantees an impressive winner with no edge at all. Count every variant you tried, then judge the winner against what the best of that many duds would score (the deflated Sharpe ratio), or test it on data it has never seen.
+walkthrough:
+  - lines: 3
+    text: |
+      **Settings.** How many strategy variants you backtest, and how many days each backtest covers.
+  - lines: 7
+    text: |
+      **Strategies with no edge at all.** Each strategy's daily returns are pure noise around 0 (a grid with one row per strategy and one column per day). The **Sharpe ratio** is average return ÷ how much returns wobble, scaled to a year: it's the standard score for "how good is this strategy". `.mean(1)` and `.std(1)` compute it per row (per strategy).
+
+      `best_index` is the strategy you'd pick: the highest Sharpe. Then it gets a fresh stretch of returns, its "next month", which is still pure noise.
+  - lines: 5
+    text: |
+      **How good does the winner look?** The first print compares the best Sharpe with a rough formula for the best of N pure-noise strategies. The second shows how it does afterwards. The third counts how many strategies "look good" (Sharpe above 1) by luck alone.
+  - lines: 11
+    text: |
+      **The pictures.** Left: a histogram of every strategy's Sharpe, with the one you'd pick marked in red. Right: the winner's cumulative return, `np.cumsum` (running total), during the backtest, then continued after you "go live". The gray line is the moment you switch.
+
+      Raise the number of strategies and the backtest line gets more impressive while the live line stays flat.

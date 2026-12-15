@@ -76,3 +76,36 @@ try:
     Change the seed a few times. A pricer that wins on one market and loses on another hasn't won.
 notice: |
   This is the loop you'll use for real: write a pricer, test it walk-forward (each day sees only the past), and judge it on point error *and* interval coverage. In a simulation you also get `true_mae`, which separates "learned the price" from "matched the noise". A pricer that only wins in one market setting is fitted to that setting; the sliders are there to find where yours breaks.
+walkthrough:
+  - lines: 7
+    text: |
+      **The market's sliders.** Volatility, how busy the market is, a hype shock on day 40 (+0.5 means prices jump about 65%, since e^0.5 ≈ 1.65), calm or heavy-tailed noise, and a seed to get a different random market.
+  - lines: 4
+    text: |
+      **Make the market.** `simulate_market` builds 70 days of sales for 12 models with different premiums, where the true price of every sale is known. `4 if noise_type == "heavy tails" else 0` is a one-line if: 4 when the dropdown says heavy tails, otherwise 0. The call is split over three lines; Python allows that inside parentheses.
+  - lines: 12
+    text: |
+      **Two simple pricers to beat.** Every pricer takes `history` (all earlier sales) and `today` (today's sales, without prices) and returns three things: a price guess, a low end and a high end.
+
+      - `last_price`: guess the last sale's price; the range is that ÷1.6 to ×1.6.
+      - `rolling_median`: the median of the last 7 days' log prices, with a range wide enough to catch 90% of those days' sales.
+  - lines: 15
+    text: |
+      **Your pricer.** It's the one to edit. In order:
+
+      1. Each sale's gap from its own day's median (`.transform("median")` puts each day's median on every row of that day).
+      2. Each model's premium: its average gap, but divided by (count + 5) instead of count, so a model with few sales is pulled toward 0 (the shrinkage idea from the ridge and pooling experiments).
+      3. The market level: the median recent price with model premiums removed.
+      4. Today's guess: market level + each model's premium. `.reindex(today.model)` looks up the premium for each of today's models, and `.fillna(0)` gives an unseen model premium 0.
+      5. The range: wide enough to cover 90% of recent sales' errors.
+  - lines: 4
+    text: |
+      **The scoreboard.** `scoreboard` runs each pricer the honest way (`walk_forward`: each day it sees only earlier sales) and prints a table. `log_mae` is the typical miss against actual sales, `true_mae` against the true price, `coverage` the share of sales inside the range (aim for 0.90), `width` how wide the range is. `"\n"` at the start of the second print is a blank line.
+  - lines: 3
+    text: |
+      **Your pricer's error, day by day.** `walk_forward` gives one row per predicted sale. The new `log_error` column is how far each guess was from the truth, and grouping by day gives the average error per day: if it sits above 0, your pricer was guessing too high that day.
+  - lines: 12
+    text: |
+      **The pictures.** Left: the true market level each day and the daily median sale. Right: your pricer's daily average error, with the shock day marked. After a shock, watch how many days it takes your pricer's line to return to 0.
+
+      Then edit `my_pricer` (outside this walkthrough), rerun, and see whether the scoreboard improves.

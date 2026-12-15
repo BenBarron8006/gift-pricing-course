@@ -44,3 +44,23 @@ try:
     Where does a good prior come from for a new gift? (Answer: the collection's other models, which is partial pooling again.)
 notice: |
   With a normal prior and normal noise, Bayes is just a weighted average: the prior counts as k sales. A prior worth a few sales smooths the first noisy observations and then gets out of the way. A prior worth 50 sales takes about 50 sales to overrule. Pick k from how much you'd really trust the guess, not from how sure you feel.
+walkthrough:
+  - lines: 6
+    text: |
+      **Settings.** Your guess of the price before any sales, how much you trust that guess (counted in "pseudo-sales": 5 means the guess counts like 5 real sales), and the real true price. Sales are noisy by about 25%, and 40 of them will arrive.
+  - lines: 3
+    text: |
+      **40 sales arrive**, as log prices around the true price.
+  - lines: 7
+    text: |
+      **Update after every sale, all at once.** `np.arange(1, 41)` is 1, 2, ..., 40: how many sales you've seen at each point. `np.cumsum(log_prices)` is the running total: the first sale, the first two added, the first three added, and so on.
+
+      The posterior mean is a weighted average: your guess counts as `prior_strength` sales, plus the real sales so far. With 0 sales seen it's your guess; with many it's close to the sales' own average. `posterior_sd` is how unsure you still are, shrinking as sales add up. `raw_average` ignores the guess entirely.
+  - lines: 3
+    text: |
+      **Compare after 10 and 40 sales.** `posterior_mean[9]` is position 9, the 10th entry (positions start at 0), and `[-1]` is the last. `np.exp` turns log prices back into Gram.
+  - lines: 8
+    text: |
+      **The picture.** `plt.fill_between(x, low, high)` shades the 90% band (1.645 standard deviations each side is 90% for a bell curve). The line is your updated estimate, the dots are the raw averages, and the dashed line is the truth.
+
+      Try a wrong guess with strength 50: the line takes a long time to reach the truth, and the narrow band says you're confident while you're wrong.

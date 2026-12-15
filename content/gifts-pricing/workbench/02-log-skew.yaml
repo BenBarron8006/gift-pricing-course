@@ -44,3 +44,24 @@ notice: |
   For log-normal prices, mean = median × $e^{\sigma^2/2}$. A few expensive sales pull the mean up, so most sales sit below it. If you price a flip at "the average", you'll usually be asking too much.
 
   Working in log price turns that skewed curve into a symmetric one, and makes +x% and −x% moves the same size. That's the reason every model in the course works on log price and converts back at the end.
+walkthrough:
+  - lines: 5
+    text: |
+      **5,000 skewed prices.** The slider sets `spread_sigma`, how spread out log prices are. Each price is `20 × np.exp(noise)` (lesson 0.3), so the typical price is 20 but a few come out far higher. Prices made this way are called **log-normal**: their logs form a bell curve, the prices themselves don't.
+  - lines: 7
+    text: |
+      **Three kinds of "average".**
+
+      - `mean_price`: add up and divide.
+      - `median_price`: the middle one.
+      - `geometric_mean`: take the log of every price, average those, and turn the result back with `np.exp`. It's "the average in log space".
+
+      The second print is the formula for how far the mean sits above the median. The third is the share of sales below the mean: `(prices < mean_price).mean()` is lesson 0.3's True/False share trick. If the mean were "the typical price", that share would be 50%.
+  - lines: 4
+    text: |
+      **Why percent moves belong in logs.** A gift goes up 50% (×1.5) and then down a third (×1/1.5). It's back where it started, 20. But "+50% then −50%" leaves you at 15, not 20. On the log scale, ×1.5 and ÷1.5 are the same-size step in opposite directions, so ups and downs are symmetric.
+  - lines: 11
+    text: |
+      **The pictures.** Two charts side by side (`plt.subplots(1, 2)`, see the sqrt-n experiment's last step). Left: prices in Gram, cut at the 99th percentile so the few giant prices don't squash the picture, with the mean and median marked. Right: the same prices on the log scale. `"C1"` and `"C2"` are matplotlib's second and third standard colors.
+
+      Move the σ slider up and watch the mean pull away from the median on the left while the right stays a symmetric hill.

@@ -57,3 +57,31 @@ try:
     The right panel is lowest near the true τ. Module 4.3 estimates τ from the data instead of guessing.
 notice: |
   Partial pooling gives each backdrop weight $n/(n + \sigma^2/\tau^2)$ on its own data: the prior is worth $\sigma^2/\tau^2$ pseudo-sales. With τ near the truth it beats both extremes. With τ far too small it over-shrinks real differences, which is why 4.3 learns τ from the data instead of guessing. For thin gifts this is the single most useful idea in the course.
+walkthrough:
+  - lines: 5
+    text: |
+      **Settings.** τ ("tau") is how much backdrops *really* differ in price: 0 means the backdrop doesn't matter at all, 0.5 means some backdrops are worth far more than others. The second slider is the τ *you assume* when pooling, which may be wrong. Each sale is noisy (`sale_noise_sd = 0.3`), and there are 30 backdrops.
+  - lines: 5
+    text: |
+      **Make the backdrops.** Each backdrop gets a true premium (on the log scale: +0.1 means about 10% pricier than average). `random_generator.geometric(0.08, ...)` gives each backdrop a random number of sales, mostly small with a few large; `np.clip(..., 1, 60)` keeps it between 1 and 60.
+
+      `own_average` is what you'd measure: the true premium plus noise. The noise shrinks with more sales (÷ √sales, the sqrt-n rule).
+  - lines: 5
+    text: |
+      **Three ways to estimate each premium.**
+
+      - **No pooling:** trust each backdrop's own average.
+      - **Full pooling:** ignore the backdrop, call every premium 0.
+      - **Partial pooling:** a weighted mix. `own_data_weight` is close to 1 for a backdrop with many sales and close to 0 for one with 1 sale. Multiplying by the own average pulls thin backdrops toward 0 and leaves well-sold ones nearly alone.
+
+      The `sale_noise_sd**2 / assumed_tau**2` part works like "pseudo-sales": how many average-priced sales the pooling pretends each backdrop already has.
+  - lines: 7
+    text: |
+      **Score all three.** `average_error` is a lambda (lesson 0.6) that measures the typical distance between an estimate and the truth. Only possible here, because the truth is made up. Lower is better.
+  - lines: 18
+    text: |
+      **The pictures.** Left: one arrow per backdrop, from its own average to its partially pooled estimate, plotted against how many sales it had (log axis). Black dots are the truth. `annotate("", end, start, arrowprops=...)` is just matplotlib's way of drawing an arrow.
+
+      Right: the error you'd get for every τ you might assume (40 values, a list comprehension of the same formula). The gray line is your slider; the dashed line is the true τ. The `if true_tau > 0:` skips the dashed line when the true τ is 0, because a log axis can't show 0.
+
+      Look for long arrows on the left (thin backdrops pulled hard) and short ones on the right.

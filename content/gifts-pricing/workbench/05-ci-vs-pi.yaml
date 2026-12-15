@@ -50,3 +50,25 @@ try:
     Replace `random_generator.normal` for the sales with heavy tails (`true_log_price + random_generator.standard_t(3, n_sales) * noise_sd / np.sqrt(3)`, same for the next sale). Does the PI still cover 90%?
 notice: |
   A confidence interval is about the *typical* price and shrinks like $1/\sqrt{n}$. A prediction interval is about *one sale* and can never get narrower than the sale-to-sale noise. When you're deciding whether a listing is cheap, you want the prediction interval: a price outside the CI is normal; a price outside the PI is news.
+walkthrough:
+  - lines: 7
+    text: |
+      **Setup.** `from scipy import stats` loads SciPy's statistics tools. The sliders set how many past sales you have and how noisy each sale is. The true typical log price is `np.log(20)`.
+
+      `stats.t.ppf(0.95, n_sales - 1)` is a multiplier from a table you'd otherwise look up in a textbook. For a 90% interval it's about 1.8 with 10 sales and close to 1.65 with lots. Module 2 explains where it comes from; here, think of it as "how many standard deviations wide a 90% interval is".
+  - lines: 11
+    text: |
+      **One trial.** Make `n_sales` past sales and one next sale, all on the log scale. Then build two intervals around the past sales' average:
+
+      - **CI** (confidence interval): half-width = multiplier × spread ÷ √n. It answers "where is the typical price?", so it shrinks as you get more sales.
+      - **PI** (prediction interval): half-width = multiplier × spread × √(1 + 1/n). It answers "where will the next sale land?", and it can't shrink below the spread of one sale.
+
+      `abs(a - b) <= half_width` asks "is a within half_width of b?", True or False. The last two entries convert each interval's width back from logs into "high end ÷ low end".
+  - lines: 4
+    text: |
+      **Run it 4,000 times.** `results.mean()` on a table of True/False columns gives the share of Trues in each column: how often each interval did its job. A 90% interval should be right about 90% of the time. `.to_string()` prints the whole thing without pandas trimming it.
+  - lines: 11
+    text: |
+      **The picture.** For every sample size from 2 to 300 (`np.arange(2, 301)`), it computes how wide each interval is using the same two formulas, and plots both. `plt.xscale("log")` spaces the sample sizes by multiplying. The gray line is your slider.
+
+      The CI line keeps falling toward 1 (no width at all); the PI line flattens out. More sales tell you the typical price, but one sale's own randomness never goes away.
