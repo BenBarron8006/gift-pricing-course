@@ -3,40 +3,42 @@ intro: |
   Take the first 15 Tiny Rocket sales. Bootstrap their median, then see how many *later* sales fall inside the bootstrap interval versus inside the rank interval.
 predict: "What share of later sales will fall inside the 90% bootstrap interval for the median? 90%? More? Much less?"
 starter: |
-  p = sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()
-  first, later = p[:15], p[15:]
-  rng = np.random.default_rng(3)
+  prices = sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()
+  first_15_sales, later_sales = prices[:15], prices[15:]
+  random_generator = np.random.default_rng(3)
 
-  boot_medians = None   # TODO: 5000 medians of resamples (with replacement) of `first`
-  boot_lo = boot_hi = None   # TODO: 5th and 95th percentiles of boot_medians
+  boot_medians = None   # TODO: 5000 medians of resamples (with replacement) of `first_15_sales`
+  boot_low = boot_high = None   # TODO: 5th and 95th percentiles of boot_medians
 
-  s = np.sort(first)
-  rank_lo, rank_hi = s[0], s[-1]   # [min, max] of 15: coverage 14/16 = 87.5%
+  sorted_first = np.sort(first_15_sales)
+  rank_low, rank_high = sorted_first[0], sorted_first[-1]   # [min, max] of 15: coverage 14/16 = 87.5%
 
-  if boot_lo is not None:
-      inside_boot = ((later >= boot_lo) & (later <= boot_hi)).mean()
-      inside_rank = ((later >= rank_lo) & (later <= rank_hi)).mean()
-      print(f"bootstrap CI for the median: {boot_lo:.1f} to {boot_hi:.1f}, holds {inside_boot:.0%} of later sales")
-      print(f"rank interval [min, max]:    {rank_lo:.1f} to {rank_hi:.1f}, holds {inside_rank:.0%} of later sales")
-      print("smallest bootstrap median:", boot_medians.min(), " smallest sale:", first.min())
+  if boot_low is not None:
+      share_inside_boot = ((later_sales >= boot_low) & (later_sales <= boot_high)).mean()
+      share_inside_rank = ((later_sales >= rank_low) & (later_sales <= rank_high)).mean()
+      print(f"bootstrap CI for the median: {boot_low:.1f} to {boot_high:.1f}, holds {share_inside_boot:.0%} of later sales")
+      print(f"rank interval [min, max]:    {rank_low:.1f} to {rank_high:.1f}, holds {share_inside_rank:.0%} of later sales")
+      print("smallest bootstrap median:", boot_medians.min(), " smallest sale:", first_15_sales.min())
 check: |
   check(boot_medians is not None and len(boot_medians) == 5000, "5000 bootstrap medians")
-  check(boot_medians is not None and boot_medians.min() >= first.min(), "no bootstrap median is below the smallest sale")
-  check(boot_lo is not None and abs(boot_lo - np.percentile(boot_medians, 5)) < 1e-9, "interval uses the 5th and 95th percentiles")
-  check(boot_lo is not None and ((later >= boot_lo) & (later <= boot_hi)).mean() < 0.6, "the bootstrap CI holds far fewer than 90% of later sales")
+  check(boot_medians is not None and boot_medians.min() >= first_15_sales.min(), "no bootstrap median is below the smallest sale")
+  check(boot_low is not None and abs(boot_low - np.percentile(boot_medians, 5)) < 1e-9, "interval uses the 5th and 95th percentiles")
+  check(boot_low is not None and ((later_sales >= boot_low) & (later_sales <= boot_high)).mean() < 0.6, "the bootstrap CI holds far fewer than 90% of later sales")
 solution: |
-  p = sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()
-  first, later = p[:15], p[15:]
-  rng = np.random.default_rng(3)
-  boot_medians = np.median(rng.choice(first, size=(5000, 15), replace=True), axis=1)
-  boot_lo, boot_hi = np.percentile(boot_medians, [5, 95])
-  s = np.sort(first)
-  rank_lo, rank_hi = s[0], s[-1]
-  inside_boot = ((later >= boot_lo) & (later <= boot_hi)).mean()
-  inside_rank = ((later >= rank_lo) & (later <= rank_hi)).mean()
-  print(f"bootstrap CI for the median: {boot_lo:.1f} to {boot_hi:.1f}, holds {inside_boot:.0%} of later sales")
-  print(f"rank interval [min, max]:    {rank_lo:.1f} to {rank_hi:.1f}, holds {inside_rank:.0%} of later sales")
-  print("smallest bootstrap median:", boot_medians.min(), " smallest sale:", first.min())
-  plt.hist(boot_medians, bins=40); plt.title("bootstrap medians of 15 sales"); plt.show()
+  prices = sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()
+  first_15_sales, later_sales = prices[:15], prices[15:]
+  random_generator = np.random.default_rng(3)
+  boot_medians = np.median(random_generator.choice(first_15_sales, size=(5000, 15), replace=True), axis=1)
+  boot_low, boot_high = np.percentile(boot_medians, [5, 95])
+  sorted_first = np.sort(first_15_sales)
+  rank_low, rank_high = sorted_first[0], sorted_first[-1]
+  share_inside_boot = ((later_sales >= boot_low) & (later_sales <= boot_high)).mean()
+  share_inside_rank = ((later_sales >= rank_low) & (later_sales <= rank_high)).mean()
+  print(f"bootstrap CI for the median: {boot_low:.1f} to {boot_high:.1f}, holds {share_inside_boot:.0%} of later sales")
+  print(f"rank interval [min, max]:    {rank_low:.1f} to {rank_high:.1f}, holds {share_inside_rank:.0%} of later sales")
+  print("smallest bootstrap median:", boot_medians.min(), " smallest sale:", first_15_sales.min())
+  plt.hist(boot_medians, bins=40)
+  plt.title("bootstrap medians of 15 sales")
+  plt.show()
 debrief: |
   The bootstrap interval is a fine CI for the median and a terrible PI: it holds a minority of later sales. The rank interval was built for the job. If the rank interval also misses its 87.5% here, look at *when* the later sales happened: the market moved, which breaks exchangeability. That's next.

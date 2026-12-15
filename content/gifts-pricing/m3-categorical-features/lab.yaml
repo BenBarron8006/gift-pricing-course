@@ -3,52 +3,58 @@ intro: |
   Fit Lantern Cat log-price on model, backdrop, symbol, mint buckets and day dummies. The sample market's true premiums are in `truth`, so you can see how close the fit gets.
 predict: "How well will your estimated model premiums line up with the true ones (correlation 0 to 1)? Will the mint<100 premium come out close to its true value of 0.30?"
 starter: |
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  g["y"] = np.log(g.price_gram)
-  g["day"] = (g.ts - g.ts.min().normalize()).dt.days.astype(str)
-  g["mint_lt_100"] = (g.mint < 100).astype(float)
-  g["mint_lt_1000"] = ((g.mint >= 100) & (g.mint < 1000)).astype(float)
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+  collection_sales["day"] = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days.astype(str)
+  collection_sales["mint_lt_100"] = (collection_sales.mint < 100).astype(float)
+  collection_sales["mint_lt_1000"] = ((collection_sales.mint >= 100) & (collection_sales.mint < 1000)).astype(float)
 
   # TODO: dummy columns for model, backdrop, symbol and day (pd.get_dummies(..., dtype=float)),
   #       plus the two mint columns. All model levels are kept; lstsq handles the redundancy.
-  X = None
-  coef = None   # TODO: pd.Series(np.linalg.lstsq(X.values, g.y.values, rcond=None)[0], index=X.columns)
+  features = None
+  coefficients = None   # TODO: pd.Series(np.linalg.lstsq(features.values, collection_sales.log_price.values, rcond=None)[0], index=features.columns)
 
-  if coef is not None:
-      est = coef[[c for c in coef.index if c.startswith("model_")]]
-      est.index = [c[len("model_"):] for c in est.index]
-      print("mint<100 premium:", round(coef["mint_lt_100"], 3), "(true 0.30)")
+  if coefficients is not None:
+      model_premiums = coefficients[[column_name for column_name in coefficients.index if column_name.startswith("model_")]]
+      model_premiums.index = [column_name[len("model_"):] for column_name in model_premiums.index]
+      print("mint<100 premium:", round(coefficients["mint_lt_100"], 3), "(true 0.30)")
       if truth:
-          true_m = pd.Series(truth["collections"]["Lantern Cat"]["model"])[est.index]
-          corr = np.corrcoef(est - est.mean(), true_m)[0, 1]
-          print("correlation of model premiums with truth:", round(corr, 3))
-          plt.scatter(true_m, est - est.mean()); plt.plot([-1, 1], [-1, 1], "k--")
-          plt.xlabel("true premium"); plt.ylabel("estimated (centered)"); plt.show()
+          true_premiums = pd.Series(truth["collections"]["Lantern Cat"]["model"])[model_premiums.index]
+          correlation = np.corrcoef(model_premiums - model_premiums.mean(), true_premiums)[0, 1]
+          print("correlation of model premiums with truth:", round(correlation, 3))
+          plt.scatter(true_premiums, model_premiums - model_premiums.mean())
+          plt.plot([-1, 1], [-1, 1], "k--")
+          plt.xlabel("true premium")
+          plt.ylabel("estimated (centered)")
+          plt.show()
 check: |
-  check(coef is not None and "mint_lt_100" in coef.index, "mint buckets are in the model")
-  check(coef is not None and any(c.startswith("day_") for c in coef.index), "day dummies are in the model")
-  if truth and coef is not None:
-      _e = coef[[c for c in coef.index if c.startswith("model_")]]
-      _t = pd.Series(truth["collections"]["Lantern Cat"]["model"])[[c[6:] for c in _e.index]]
+  check(coefficients is not None and "mint_lt_100" in coefficients.index, "mint buckets are in the model")
+  check(coefficients is not None and any(column_name.startswith("day_") for column_name in coefficients.index), "day dummies are in the model")
+  if truth and coefficients is not None:
+      _e = coefficients[[column_name for column_name in coefficients.index if column_name.startswith("model_")]]
+      _t = pd.Series(truth["collections"]["Lantern Cat"]["model"])[[column_name[6:] for column_name in _e.index]]
       check(np.corrcoef(_e.values - _e.mean(), _t.values)[0, 1] > 0.95, "model premiums correlate > 0.95 with the truth")
 solution: |
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  g["y"] = np.log(g.price_gram)
-  g["day"] = (g.ts - g.ts.min().normalize()).dt.days.astype(str)
-  g["mint_lt_100"] = (g.mint < 100).astype(float)
-  g["mint_lt_1000"] = ((g.mint >= 100) & (g.mint < 1000)).astype(float)
-  X = pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol", "day"]], dtype=float),
-                 g[["mint_lt_100", "mint_lt_1000"]]], axis=1)
-  coef = pd.Series(np.linalg.lstsq(X.values, g.y.values, rcond=None)[0], index=X.columns)
-  est = coef[[c for c in coef.index if c.startswith("model_")]]
-  est.index = [c[len("model_"):] for c in est.index]
-  print("mint<100 premium:", round(coef["mint_lt_100"], 3), "(true 0.30)")
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+  collection_sales["day"] = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days.astype(str)
+  collection_sales["mint_lt_100"] = (collection_sales.mint < 100).astype(float)
+  collection_sales["mint_lt_1000"] = ((collection_sales.mint >= 100) & (collection_sales.mint < 1000)).astype(float)
+  features = pd.concat([pd.get_dummies(collection_sales[["model", "backdrop", "symbol", "day"]], dtype=float),
+                 collection_sales[["mint_lt_100", "mint_lt_1000"]]], axis=1)
+  coefficients = pd.Series(np.linalg.lstsq(features.values, collection_sales.log_price.values, rcond=None)[0], index=features.columns)
+  model_premiums = coefficients[[column_name for column_name in coefficients.index if column_name.startswith("model_")]]
+  model_premiums.index = [column_name[len("model_"):] for column_name in model_premiums.index]
+  print("mint<100 premium:", round(coefficients["mint_lt_100"], 3), "(true 0.30)")
   if truth:
-      true_m = pd.Series(truth["collections"]["Lantern Cat"]["model"])[est.index]
-      corr = np.corrcoef(est - est.mean(), true_m)[0, 1]
-      print("correlation of model premiums with truth:", round(corr, 3))
-      plt.scatter(true_m, est - est.mean()); plt.plot([-1, 1], [-1, 1], "k--")
-      plt.xlabel("true premium"); plt.ylabel("estimated (centered)"); plt.show()
-  print("residual sd:", round((g.y - X.values @ coef.values).std(), 3))
+      true_premiums = pd.Series(truth["collections"]["Lantern Cat"]["model"])[model_premiums.index]
+      correlation = np.corrcoef(model_premiums - model_premiums.mean(), true_premiums)[0, 1]
+      print("correlation of model premiums with truth:", round(correlation, 3))
+      plt.scatter(true_premiums, model_premiums - model_premiums.mean())
+      plt.plot([-1, 1], [-1, 1], "k--")
+      plt.xlabel("true premium")
+      plt.ylabel("estimated (centered)")
+      plt.show()
+  print("residual sd:", round((collection_sales.log_price - features.values @ coefficients.values).std(), 3))
 debrief: |
   Model premiums come out almost exactly right: each model has dozens to hundreds of sales. The mint<100 premium is noisier (only a handful of sub-100 mints sold), so it can be off by 0.1 or more. That's the thin-data problem in miniature: **plenty of data, great estimates; few sales, noisy ones.** The residual sd near 0.25 is the true noise in this market, which is the floor no model can beat.

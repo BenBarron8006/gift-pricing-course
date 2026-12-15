@@ -3,44 +3,48 @@ intro: |
   Plot one collection's sale prices on both scales, then compute four summaries and see which ones agree.
 predict: "For Lantern Cat, rank these from smallest to largest: the mean price, the median price, and $e^{\\text{mean log-price}}$. Which two will be nearly equal?"
 starter: |
-  c = "Lantern Cat"
-  p = sales.loc[sales.collection == c, "price_gram"]
-  y = np.log(p)
+  collection_name = "Lantern Cat"
+  price = sales.loc[sales.collection == collection_name, "price_gram"]
+  log_price = np.log(price)
 
-  fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
-  ax[0].hist(p, bins=60); ax[0].set_title("price (Gram)")
-  ax[1].hist(y, bins=60); ax[1].set_title("log price")
+  fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
+  axes[0].hist(price, bins=60)
+  axes[0].set_title("price (Gram)")
+  axes[1].hist(log_price, bins=60)
+  axes[1].set_title("log price")
   plt.show()
 
-  mean_price = p.mean()
-  median_price = p.median()
-  geo_mean = None        # TODO: e to the mean of the log prices
-  lognormal_mean = None  # TODO: e^(mu + sigma^2 / 2), using the mean and std of y
+  mean_price = price.mean()
+  median_price = price.median()
+  geometric_mean = None        # TODO: e to the mean of the log prices
+  lognormal_mean = None  # TODO: e^(mu + sigma^2 / 2), using the mean and std of log_price
 
-  for name, v in [("mean", mean_price), ("median", median_price),
-                  ("exp(mean log)", geo_mean), ("exp(mu + s^2/2)", lognormal_mean)]:
-      print(f"{name:>16}: {v}")
+  for label, value in [("mean", mean_price), ("median", median_price),
+                  ("exp(mean log)", geometric_mean), ("exp(mu + s^2/2)", lognormal_mean)]:
+      print(f"{label:>16}: {value}")
 check: |
   _y = np.log(sales.loc[sales.collection == "Lantern Cat", "price_gram"])
-  check(geo_mean is not None and abs(geo_mean - np.exp(_y.mean())) < 1e-6, "geo_mean = exp(mean log price)")
+  check(geometric_mean is not None and abs(geometric_mean - np.exp(_y.mean())) < 1e-6, "geo_mean = exp(mean log price)")
   check(lognormal_mean is not None and abs(lognormal_mean - np.exp(_y.mean() + _y.std() ** 2 / 2)) < 0.01, "lognormal_mean uses mu + sigma^2/2")
   check(lognormal_mean is not None and abs(np.log(lognormal_mean / mean_price)) < 0.05, "the log-normal formula lands within 5% of the raw mean")
   check(mean_price > median_price, "the mean is above the median (right skew)")
 solution: |
-  c = "Lantern Cat"
-  p = sales.loc[sales.collection == c, "price_gram"]
-  y = np.log(p)
-  fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
-  ax[0].hist(p, bins=60); ax[0].set_title("price (Gram)")
-  ax[1].hist(y, bins=60); ax[1].set_title("log price")
+  collection_name = "Lantern Cat"
+  price = sales.loc[sales.collection == collection_name, "price_gram"]
+  log_price = np.log(price)
+  fig, axes = plt.subplots(1, 2, figsize=(9, 3.4))
+  axes[0].hist(price, bins=60)
+  axes[0].set_title("price (Gram)")
+  axes[1].hist(log_price, bins=60)
+  axes[1].set_title("log price")
   plt.show()
-  mean_price = p.mean()
-  median_price = p.median()
-  geo_mean = np.exp(y.mean())
-  lognormal_mean = np.exp(y.mean() + y.std() ** 2 / 2)
-  for name, v in [("mean", mean_price), ("median", median_price),
-                  ("exp(mean log)", geo_mean), ("exp(mu + s^2/2)", lognormal_mean)]:
-      print(f"{name:>16}: {v:.2f}")
+  mean_price = price.mean()
+  median_price = price.median()
+  geometric_mean = np.exp(log_price.mean())
+  lognormal_mean = np.exp(log_price.mean() + log_price.std() ** 2 / 2)
+  for label, value in [("mean", mean_price), ("median", median_price),
+                  ("exp(mean log)", geometric_mean), ("exp(mu + s^2/2)", lognormal_mean)]:
+      print(f"{label:>16}: {value:.2f}")
 debrief: |
   The raw histogram is a wall with a long right tail; the log histogram is much closer to a bell. The log-normal formula $e^{\mu + \sigma^2/2}$ lands within a couple of percent of the raw mean, so the model is useful.
 

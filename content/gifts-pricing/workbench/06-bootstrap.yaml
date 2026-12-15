@@ -6,34 +6,34 @@ question: >-
 predict: >-
   For the median of 15 sales, will the bootstrap's spread be close to the real spread? What about the max?
 code: |
-  n = param("sales in the sample", 15, 3, 200)
-  stat = choose("statistic", "median", ["median", "mean", "90th percentile", "max"])
-  B = 2000
+  n_sales = param("sales in the sample", 15, 3, 200)
+  statistic = choose("statistic", "median", ["median", "mean", "90th percentile", "max"])
+  n_resamples = 2000
 
-  f = {"median": lambda x: np.median(x, axis=-1),
-       "mean": lambda x: np.mean(x, axis=-1),
-       "90th percentile": lambda x: np.quantile(x, 0.9, axis=-1),
-       "max": lambda x: np.max(x, axis=-1)}[stat]
+  compute_statistic = {"median": lambda sample: np.median(sample, axis=-1),
+       "mean": lambda sample: np.mean(sample, axis=-1),
+       "90th percentile": lambda sample: np.quantile(sample, 0.9, axis=-1),
+       "max": lambda sample: np.max(sample, axis=-1)}[statistic]
 
-  def draw(rng, size):  # the market: heavy-tailed sales around 20 Gram
-      return 20 * np.exp(rng.standard_t(4, size) * 0.18)
+  def draw_sales(random_generator, size):  # the market: heavy-tailed sales around 20 Gram
+      return 20 * np.exp(random_generator.standard_t(4, size) * 0.18)
 
-  rng = np.random.default_rng(0)
-  x = draw(rng, n)                       # the ONE sample you actually have
+  random_generator = np.random.default_rng(0)
+  sample = draw_sales(random_generator, n_sales)                       # the ONE sample you actually have
 
   # Bootstrap: resample your sample with replacement, recompute the statistic.
-  boot = f(rng.choice(x, size=(B, n)))
+  bootstrap_values = compute_statistic(random_generator.choice(sample, size=(n_resamples, n_sales)))
   # Reality (only possible in a simulation): fresh samples from the market.
-  real = f(draw(rng, (B, n)))
+  real_values = compute_statistic(draw_sales(random_generator, (n_resamples, n_sales)))
 
-  print(f"{stat} of your sample: {f(x):.2f}")
-  print(f"bootstrap spread (sd): {boot.std():.2f}")
-  print(f"real spread (sd):      {real.std():.2f}")
-  print(f"distinct bootstrap values: {len(np.unique(boot))} of {B}")
+  print(f"{statistic} of your sample: {compute_statistic(sample):.2f}")
+  print(f"bootstrap spread (sd): {bootstrap_values.std():.2f}")
+  print(f"real spread (sd):      {real_values.std():.2f}")
+  print(f"distinct bootstrap values: {len(np.unique(bootstrap_values))} of {n_resamples}")
 
-  plt.hist(boot - f(x), bins=50, alpha=0.5, density=True, label="bootstrap: estimate − your value")
-  plt.hist(real - np.median(real), bins=50, alpha=0.5, density=True, label="reality: estimate − typical value")
-  plt.title(f"{stat}, n = {n}")
+  plt.hist(bootstrap_values - compute_statistic(sample), bins=50, alpha=0.5, density=True, label="bootstrap: estimate − your value")
+  plt.hist(real_values - np.median(real_values), bins=50, alpha=0.5, density=True, label="reality: estimate − typical value")
+  plt.title(f"{statistic}, n = {n_sales}")
   plt.legend()
   plt.show()
 try:

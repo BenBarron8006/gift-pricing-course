@@ -7,27 +7,27 @@ predict: >-
   Your prior says 30 Gram, worth 5 pseudo-sales. The true price is 20. After 10 sales, where is your estimate?
 code: |
   prior_guess = param("prior guess (Gram)", 30.0, 5.0, 60.0, 1.0)
-  k = param("prior strength (pseudo-sales)", 5, 0, 50)
+  prior_strength = param("prior strength (pseudo-sales)", 5, 0, 50)
   true_price = param("true price (Gram)", 20.0, 5.0, 60.0, 1.0)
-  sigma = 0.25        # sale noise in log space, assumed known
-  N = 40
+  sale_noise_sd = 0.25        # sale noise in log space, assumed known
+  n_sales = 40
 
-  rng = np.random.default_rng(7)
-  y = np.log(true_price) + rng.normal(0, sigma, N)          # sales, in log
+  random_generator = np.random.default_rng(7)
+  log_prices = np.log(true_price) + random_generator.normal(0, sale_noise_sd, n_sales)          # sales, in log
 
-  m0 = np.log(prior_guess)
-  n = np.arange(1, N + 1)
-  csum = np.cumsum(y)
-  post_mean = (k * m0 + csum) / (k + n)                      # prior counts as k sales
-  post_sd = sigma / np.sqrt(k + n)
-  raw = csum / n
+  prior_log_mean = np.log(prior_guess)
+  sales_seen = np.arange(1, n_sales + 1)
+  running_total = np.cumsum(log_prices)
+  posterior_mean = (prior_strength * prior_log_mean + running_total) / (prior_strength + sales_seen)                      # the prior counts as prior_strength sales
+  posterior_sd = sale_noise_sd / np.sqrt(prior_strength + sales_seen)
+  raw_average = running_total / sales_seen
 
-  print(f"after 10 sales: posterior {np.exp(post_mean[9]):.1f}, raw average {np.exp(raw[9]):.1f}, truth {true_price:.0f}")
-  print(f"after 40 sales: posterior {np.exp(post_mean[-1]):.1f}, raw average {np.exp(raw[-1]):.1f}")
+  print(f"after 10 sales: posterior {np.exp(posterior_mean[9]):.1f}, raw average {np.exp(raw_average[9]):.1f}, truth {true_price:.0f}")
+  print(f"after 40 sales: posterior {np.exp(posterior_mean[-1]):.1f}, raw average {np.exp(raw_average[-1]):.1f}")
 
-  plt.fill_between(n, np.exp(post_mean - 1.645 * post_sd), np.exp(post_mean + 1.645 * post_sd), alpha=0.25, label="90% band")
-  plt.plot(n, np.exp(post_mean), label="posterior median")
-  plt.plot(n, np.exp(raw), ".", label="raw average of sales")
+  plt.fill_between(sales_seen, np.exp(posterior_mean - 1.645 * posterior_sd), np.exp(posterior_mean + 1.645 * posterior_sd), alpha=0.25, label="90% band")
+  plt.plot(sales_seen, np.exp(posterior_mean), label="posterior median")
+  plt.plot(sales_seen, np.exp(raw_average), ".", label="raw average of sales")
   plt.axhline(true_price, color="k", ls="--", label="truth")
   plt.xlabel("sales seen")
   plt.ylabel("Gram")

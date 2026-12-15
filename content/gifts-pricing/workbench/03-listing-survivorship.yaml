@@ -6,35 +6,35 @@ question: >-
 predict: >-
   New listings are priced 10% over value on average. What's the median markup of the listings still up for sale on day 30?
 code: |
-  k = param("how picky buyers are (k)", 6.0, 0.0, 12.0, 0.5)
-  spread = param("spread of markups (log sd)", 0.25, 0.05, 0.6, 0.05)
+  pickiness = param("how picky buyers are (k)", 6.0, 0.0, 12.0, 0.5)
+  markup_spread = param("spread of markups (log sd)", 0.25, 0.05, 0.6, 0.05)
   avg_markup = 0.10      # log markup over true value: 0.10 ≈ 10% over
-  days, per_day = 30, 40
+  days, listings_per_day = 30, 40
 
-  rng = np.random.default_rng(0)
-  rows = []
-  for d in range(days):
-      markup = rng.normal(avg_markup, spread, per_day)
-      sell_rate = 0.25 * np.exp(-k * markup)       # sales per day: cheaper sells faster
-      listed = d + rng.uniform(0, 1, per_day)
-      sold = listed + rng.exponential(1 / sell_rate)
-      rows.append(pd.DataFrame({"listed": listed, "markup": markup, "sold": sold}))
-  L = pd.concat(rows, ignore_index=True)
+  random_generator = np.random.default_rng(0)
+  daily_listings = []
+  for day in range(days):
+      markup = random_generator.normal(avg_markup, markup_spread, listings_per_day)
+      sell_rate = 0.25 * np.exp(-pickiness * markup)       # chance of selling per day: cheaper sells faster
+      listed_time = day + random_generator.uniform(0, 1, listings_per_day)
+      sold_time = listed_time + random_generator.exponential(1 / sell_rate)
+      daily_listings.append(pd.DataFrame({"listed": listed_time, "markup": markup, "sold": sold_time}))
+  all_listings = pd.concat(daily_listings, ignore_index=True)
 
-  now = days
-  book = L[L.sold > now]       # what you'd see on the market today
-  sales = L[L.sold <= now]     # what actually traded
+  today = days
+  still_listed = all_listings[all_listings.sold > today]       # what you'd see on the market today
+  sold_listings = all_listings[all_listings.sold <= today]     # what actually traded
 
   print("median markup (log):")
-  print(f"  all new listings  {L.markup.median():+.2f}")
-  print(f"  sold              {sales.markup.median():+.2f}")
-  print(f"  still listed now  {book.markup.median():+.2f}   <- what a scraper of the order book sees")
-  print(f"  cheapest listing  {book.markup.min():+.2f}   (the 'floor')")
+  print(f"  all new listings  {all_listings.markup.median():+.2f}")
+  print(f"  sold              {sold_listings.markup.median():+.2f}")
+  print(f"  still listed now  {still_listed.markup.median():+.2f}   <- what a scraper of the order book sees")
+  print(f"  cheapest listing  {still_listed.markup.min():+.2f}   (the 'floor')")
 
-  bins = np.linspace(-0.8, 1.2, 50)
-  plt.hist(L.markup, bins, alpha=0.4, label="all new listings")
-  plt.hist(sales.markup, bins, alpha=0.5, label="sold")
-  plt.hist(book.markup, bins, alpha=0.5, label="still listed")
+  bin_edges = np.linspace(-0.8, 1.2, 50)
+  plt.hist(all_listings.markup, bin_edges, alpha=0.4, label="all new listings")
+  plt.hist(sold_listings.markup, bin_edges, alpha=0.5, label="sold")
+  plt.hist(still_listed.markup, bin_edges, alpha=0.5, label="still listed")
   plt.axvline(0, color="k", lw=1)
   plt.xlabel("log markup over true value")
   plt.legend()

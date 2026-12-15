@@ -8,31 +8,31 @@ predict: >-
 code: |
   from scipy import stats
 
-  n = param("sales so far", 10, 2, 300)
-  sd = param("noise (log sd)", 0.25, 0.05, 0.6, 0.05)
-  true_mu = np.log(20)      # true typical log price
-  t = stats.t.ppf(0.95, n - 1)  # multiplier for a 90% two-sided interval
+  n_sales = param("sales so far", 10, 2, 300)
+  noise_sd = param("noise (log sd)", 0.25, 0.05, 0.6, 0.05)
+  true_log_price = np.log(20)      # true typical log price
+  t_multiplier = stats.t.ppf(0.95, n_sales - 1)  # multiplier for a 90% two-sided interval
 
-  def trial(rng):
-      y = rng.normal(true_mu, sd, n)       # the sales you have (log prices)
-      nxt = rng.normal(true_mu, sd)        # the next sale
-      m, s = y.mean(), y.std(ddof=1)
-      ci = t * s / np.sqrt(n)              # half-width: uncertainty about the typical price
-      pi = t * s * np.sqrt(1 + 1 / n)      # half-width: uncertainty about one new sale
-      return {"CI catches typical price": abs(m - true_mu) <= ci,
-              "CI catches next sale": abs(nxt - m) <= ci,
-              "PI catches next sale": abs(nxt - m) <= pi,
-              "CI width ×": np.exp(2 * ci), "PI width ×": np.exp(2 * pi)}
+  def trial(random_generator):
+      past_log_prices = random_generator.normal(true_log_price, noise_sd, n_sales)       # the sales you have (log prices)
+      next_log_price = random_generator.normal(true_log_price, noise_sd)        # the next sale
+      mean_log_price, sd_log_price = past_log_prices.mean(), past_log_prices.std(ddof=1)
+      ci_half_width = t_multiplier * sd_log_price / np.sqrt(n_sales)              # half-width: uncertainty about the typical price
+      pi_half_width = t_multiplier * sd_log_price * np.sqrt(1 + 1 / n_sales)      # half-width: uncertainty about one new sale
+      return {"CI catches typical price": abs(mean_log_price - true_log_price) <= ci_half_width,
+              "CI catches next sale": abs(next_log_price - mean_log_price) <= ci_half_width,
+              "PI catches next sale": abs(next_log_price - mean_log_price) <= pi_half_width,
+              "CI width ×": np.exp(2 * ci_half_width), "PI width ×": np.exp(2 * pi_half_width)}
 
-  r = repeat(trial, n=4000)
-  print(f"n = {n}: how often each 90% interval does its job")
-  print(r.mean().round(3).to_string())
+  results = repeat(trial, times=4000)
+  print(f"n = {n_sales}: how often each 90% interval does its job")
+  print(results.mean().round(3).to_string())
 
-  ns = np.arange(2, 301)
-  tt = stats.t.ppf(0.95, ns - 1)
-  plt.plot(ns, np.exp(2 * tt * sd / np.sqrt(ns)), label="CI width (hi/lo)")
-  plt.plot(ns, np.exp(2 * tt * sd * np.sqrt(1 + 1 / ns)), label="PI width (hi/lo)")
-  plt.axvline(n, color="gray", lw=1)
+  sample_sizes = np.arange(2, 301)
+  t_multipliers = stats.t.ppf(0.95, sample_sizes - 1)
+  plt.plot(sample_sizes, np.exp(2 * t_multipliers * noise_sd / np.sqrt(sample_sizes)), label="CI width (hi/lo)")
+  plt.plot(sample_sizes, np.exp(2 * t_multipliers * noise_sd * np.sqrt(1 + 1 / sample_sizes)), label="PI width (hi/lo)")
+  plt.axvline(n_sales, color="gray", lw=1)
   plt.xscale("log")
   plt.xlabel("sales so far")
   plt.ylabel("hi / lo")
@@ -47,6 +47,6 @@ try:
   - >-
     Double the noise. Which interval cares?
   - >-
-    Replace `rng.normal` for the sales with heavy tails (`true_mu + rng.standard_t(3, n) * sd / np.sqrt(3)`, same for the next sale). Does the PI still cover 90%?
+    Replace `random_generator.normal` for the sales with heavy tails (`true_log_price + random_generator.standard_t(3, n_sales) * noise_sd / np.sqrt(3)`, same for the next sale). Does the PI still cover 90%?
 notice: |
   A confidence interval is about the *typical* price and shrinks like $1/\sqrt{n}$. A prediction interval is about *one sale* and can never get narrower than the sale-to-sale noise. When you're deciding whether a listing is cheap, you want the prediction interval: a price outside the CI is normal; a price outside the PI is news.

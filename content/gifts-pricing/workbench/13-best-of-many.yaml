@@ -6,28 +6,31 @@ question: >-
 predict: >-
   The best of 200 zero-edge strategies, over 90 days: will its annualised Sharpe ratio look like 0, 1, or above 2?
 code: |
-  N = param("strategies tried", 200, 1, 2000)
-  days = param("days of backtest", 90, 20, 365)
+  n_strategies = param("strategies tried", 200, 1, 2000)
+  n_days = param("days of backtest", 90, 20, 365)
 
-  rng = np.random.default_rng(9)
-  r = rng.normal(0, 0.02, (N, days))           # daily returns: pure noise, no edge
-  sharpe = r.mean(1) / r.std(1) * np.sqrt(365)
-  best = sharpe.argmax()
-  future = np.random.default_rng(101).normal(0, 0.02, days)   # the winner's next period: still no edge
-  sr_future = future.mean() / future.std() * np.sqrt(365)
+  random_generator = np.random.default_rng(9)
+  daily_returns = random_generator.normal(0, 0.02, (n_strategies, n_days))           # daily returns: pure noise, no edge
+  sharpe = daily_returns.mean(1) / daily_returns.std(1) * np.sqrt(365)
+  best_index = sharpe.argmax()
+  future_returns = np.random.default_rng(101).normal(0, 0.02, n_days)   # the winner's next period: still no edge
+  future_sharpe = future_returns.mean() / future_returns.std() * np.sqrt(365)
 
-  expected_max = np.sqrt(2 * np.log(max(N, 2))) * np.sqrt(365 / days)
-  print(f"best in-sample Sharpe: {sharpe[best]:.2f} (rough theory for the max of noise: {expected_max:.2f})")
-  print(f"the same strategy afterwards: {sr_future:.2f} (pure noise: ±{np.sqrt(365 / days):.1f} either way is normal)")
-  print(f"strategies with Sharpe > 1: {(sharpe > 1).sum()} of {N}")
+  expected_max = np.sqrt(2 * np.log(max(n_strategies, 2))) * np.sqrt(365 / n_days)
+  print(f"best in-sample Sharpe: {sharpe[best_index]:.2f} (rough theory for the max of noise: {expected_max:.2f})")
+  print(f"the same strategy afterwards: {future_sharpe:.2f} (pure noise: ±{np.sqrt(365 / n_days):.1f} either way is normal)")
+  print(f"strategies with Sharpe > 1: {(sharpe > 1).sum()} of {n_strategies}")
 
-  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
-  ax[0].hist(sharpe, bins=50)
-  ax[0].axvline(sharpe[best], color="C3", label="the one you'd pick")
-  ax[0].set_title("in-sample Sharpe of all strategies"); ax[0].legend()
-  ax[1].plot(np.cumsum(r[best]), label="backtest")
-  ax[1].plot(days + np.arange(days), r[best].sum() + np.cumsum(future), label="after you go live")
-  ax[1].axvline(days, color="gray", lw=1); ax[1].legend(); ax[1].set_title("winner's cumulative return")
+  fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
+  axes[0].hist(sharpe, bins=50)
+  axes[0].axvline(sharpe[best_index], color="C3", label="the one you'd pick")
+  axes[0].set_title("in-sample Sharpe of all strategies")
+  axes[0].legend()
+  axes[1].plot(np.cumsum(daily_returns[best_index]), label="backtest")
+  axes[1].plot(n_days + np.arange(n_days), daily_returns[best_index].sum() + np.cumsum(future_returns), label="after you go live")
+  axes[1].axvline(n_days, color="gray", lw=1)
+  axes[1].legend()
+  axes[1].set_title("winner's cumulative return")
   plt.show()
 try:
   - >-
@@ -37,6 +40,6 @@ try:
   - >-
     Lengthen the backtest to 365 days. The best Sharpe falls a lot: longer tests make luck harder.
   - >-
-    Give one strategy a real edge (add `r[0] += 0.002`) and see whether it still wins against 2000 lucky ones.
+    Give one strategy a real edge (add `daily_returns[0] += 0.002`) and see whether it still wins against 2000 lucky ones.
 notice: |
   The maximum of N noisy Sharpe ratios grows like $\sqrt{2\ln N}$, so trying enough variants guarantees an impressive winner with no edge at all. Count every variant you tried, then judge the winner against what the best of that many duds would score (the deflated Sharpe ratio), or test it on data it has never seen.

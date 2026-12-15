@@ -4,62 +4,62 @@ intro: |
 predict: "Which λ will validation pick from [0.3, 1, 3, 10, 30, 100]? Will ridge beat least squares on the thin combos by more or less than on all sales?"
 starter: |
   from sklearn.linear_model import Ridge, LinearRegression
-  import scipy.sparse as sp   # ~5 nonzeros per row: sparse makes this ~50x faster
+  import scipy.sparse as sparse   # ~5 nonzeros per row: sparse makes this ~50x faster
 
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  y = np.log(g.price_gram).to_numpy()
-  day = (g.ts - g.ts.min().normalize()).dt.days.to_numpy()
-  combo = g.model + " | " + g.backdrop
-  X = sp.csr_matrix(pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
-                 pd.get_dummies(combo, prefix="combo", dtype=float),
-                 (g.mint < 100).astype(float).rename("m100"),
-                 ((g.mint >= 100) & (g.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy())
-  rmse = lambda a, b: np.sqrt(np.mean((a - b) ** 2))
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  day_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days.to_numpy()
+  model_backdrop_combo = collection_sales.model + " | " + collection_sales.backdrop
+  features = sparse.csr_matrix(pd.concat([pd.get_dummies(collection_sales[["model", "backdrop", "symbol"]], dtype=float),
+                 pd.get_dummies(model_backdrop_combo, prefix="combo", dtype=float),
+                 (collection_sales.mint < 100).astype(float).rename("m100"),
+                 ((collection_sales.mint >= 100) & (collection_sales.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy())
+  rmse = lambda actual, predicted: np.sqrt(np.mean((actual - predicted) ** 2))
 
-  tr, va = day < 30, (day >= 30) & (day < 45)
-  val_scores = {}
-  for lam in [0.3, 1, 3, 10, 30, 100]:
-      val_scores[lam] = None   # TODO: fit Ridge(alpha=lam) on tr, RMSE on va
-  best_lam = None              # TODO: the lam with the lowest validation RMSE
-  print("validation RMSE:", val_scores, "-> best", best_lam)
+  fit_rows, validation_rows = day_number < 30, (day_number >= 30) & (day_number < 45)
+  validation_rmse = {}
+  for ridge_lambda in [0.3, 1, 3, 10, 30, 100]:
+      validation_rmse[ridge_lambda] = None   # TODO: fit Ridge(alpha=ridge_lambda) on fit_rows, RMSE on validation_rows
+  best_lambda = None              # TODO: the ridge_lambda with the lowest validation RMSE
+  print("validation RMSE:", validation_rmse, "-> best", best_lambda)
 
-  train, test = day < 45, day >= 45
-  ols_pred = LinearRegression().fit(X[train], y[train]).predict(X[test])
-  ridge_pred = None            # TODO: Ridge(alpha=best_lam) fit on train, predict test
+  train_rows, test_rows = day_number < 45, day_number >= 45
+  ols_predictions = LinearRegression().fit(features[train_rows], log_price[train_rows]).predict(features[test_rows])
+  ridge_predictions = None            # TODO: Ridge(alpha=best_lambda) fit on train_rows, predict test_rows
 
-  n_train = combo[train].value_counts()
-  thin = combo[test].map(n_train).fillna(0).to_numpy() < 5
-  if ridge_pred is not None:
-      print(f"all test sales:  OLS {rmse(y[test], ols_pred):.3f}   ridge {rmse(y[test], ridge_pred):.3f}")
-      print(f"thin combos ({thin.sum()}): OLS {rmse(y[test][thin], ols_pred[thin]):.3f}   ridge {rmse(y[test][thin], ridge_pred[thin]):.3f}")
+  train_sales_per_combo = model_backdrop_combo[train_rows].value_counts()
+  is_thin_combo = model_backdrop_combo[test_rows].map(train_sales_per_combo).fillna(0).to_numpy() < 5
+  if ridge_predictions is not None:
+      print(f"all test sales:  OLS {rmse(log_price[test_rows], ols_predictions):.3f}   ridge {rmse(log_price[test_rows], ridge_predictions):.3f}")
+      print(f"thin combos ({is_thin_combo.sum()}): OLS {rmse(log_price[test_rows][is_thin_combo], ols_predictions[is_thin_combo]):.3f}   ridge {rmse(log_price[test_rows][is_thin_combo], ridge_predictions[is_thin_combo]):.3f}")
 check: |
-  check(best_lam is not None and val_scores[best_lam] == min(val_scores.values()), "best_lam has the lowest validation RMSE")
-  check(ridge_pred is not None and rmse(y[test], ridge_pred) < rmse(y[test], ols_pred), "ridge beats least squares on the test period")
-  check(ridge_pred is not None and rmse(y[test][thin], ridge_pred[thin]) < rmse(y[test][thin], ols_pred[thin]), "ridge beats least squares on thin combos")
+  check(best_lambda is not None and validation_rmse[best_lambda] == min(validation_rmse.values()), "best_lam has the lowest validation RMSE")
+  check(ridge_predictions is not None and rmse(log_price[test_rows], ridge_predictions) < rmse(log_price[test_rows], ols_predictions), "ridge beats least squares on the test period")
+  check(ridge_predictions is not None and rmse(log_price[test_rows][is_thin_combo], ridge_predictions[is_thin_combo]) < rmse(log_price[test_rows][is_thin_combo], ols_predictions[is_thin_combo]), "ridge beats least squares on thin combos")
 solution: |
   from sklearn.linear_model import Ridge, LinearRegression
-  import scipy.sparse as sp   # ~5 nonzeros per row: sparse makes this ~50x faster
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  y = np.log(g.price_gram).to_numpy()
-  day = (g.ts - g.ts.min().normalize()).dt.days.to_numpy()
-  combo = g.model + " | " + g.backdrop
-  X = sp.csr_matrix(pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
-                 pd.get_dummies(combo, prefix="combo", dtype=float),
-                 (g.mint < 100).astype(float).rename("m100"),
-                 ((g.mint >= 100) & (g.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy())
-  rmse = lambda a, b: np.sqrt(np.mean((a - b) ** 2))
-  tr, va = day < 30, (day >= 30) & (day < 45)
-  val_scores = {}
-  for lam in [0.3, 1, 3, 10, 30, 100]:
-      val_scores[lam] = rmse(y[va], Ridge(alpha=lam).fit(X[tr], y[tr]).predict(X[va]))
-  best_lam = min(val_scores, key=val_scores.get)
-  print("validation RMSE:", {k: round(float(v), 4) for k, v in val_scores.items()}, "-> best", best_lam)
-  train, test = day < 45, day >= 45
-  ols_pred = LinearRegression().fit(X[train], y[train]).predict(X[test])
-  ridge_pred = Ridge(alpha=best_lam).fit(X[train], y[train]).predict(X[test])
-  n_train = combo[train].value_counts()
-  thin = combo[test].map(n_train).fillna(0).to_numpy() < 5
-  print(f"all test sales:  OLS {rmse(y[test], ols_pred):.3f}   ridge {rmse(y[test], ridge_pred):.3f}")
-  print(f"thin combos ({thin.sum()}): OLS {rmse(y[test][thin], ols_pred[thin]):.3f}   ridge {rmse(y[test][thin], ridge_pred[thin]):.3f}")
+  import scipy.sparse as sparse   # ~5 nonzeros per row: sparse makes this ~50x faster
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  day_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days.to_numpy()
+  model_backdrop_combo = collection_sales.model + " | " + collection_sales.backdrop
+  features = sparse.csr_matrix(pd.concat([pd.get_dummies(collection_sales[["model", "backdrop", "symbol"]], dtype=float),
+                 pd.get_dummies(model_backdrop_combo, prefix="combo", dtype=float),
+                 (collection_sales.mint < 100).astype(float).rename("m100"),
+                 ((collection_sales.mint >= 100) & (collection_sales.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy())
+  rmse = lambda actual, predicted: np.sqrt(np.mean((actual - predicted) ** 2))
+  fit_rows, validation_rows = day_number < 30, (day_number >= 30) & (day_number < 45)
+  validation_rmse = {}
+  for ridge_lambda in [0.3, 1, 3, 10, 30, 100]:
+      validation_rmse[ridge_lambda] = rmse(log_price[validation_rows], Ridge(alpha=ridge_lambda).fit(features[fit_rows], log_price[fit_rows]).predict(features[validation_rows]))
+  best_lambda = min(validation_rmse, key=validation_rmse.get)
+  print("validation RMSE:", {key: round(float(value), 4) for key, value in validation_rmse.items()}, "-> best", best_lambda)
+  train_rows, test_rows = day_number < 45, day_number >= 45
+  ols_predictions = LinearRegression().fit(features[train_rows], log_price[train_rows]).predict(features[test_rows])
+  ridge_predictions = Ridge(alpha=best_lambda).fit(features[train_rows], log_price[train_rows]).predict(features[test_rows])
+  train_sales_per_combo = model_backdrop_combo[train_rows].value_counts()
+  is_thin_combo = model_backdrop_combo[test_rows].map(train_sales_per_combo).fillna(0).to_numpy() < 5
+  print(f"all test sales:  OLS {rmse(log_price[test_rows], ols_predictions):.3f}   ridge {rmse(log_price[test_rows], ridge_predictions):.3f}")
+  print(f"thin combos ({is_thin_combo.sum()}): OLS {rmse(log_price[test_rows][is_thin_combo], ols_predictions[is_thin_combo]):.3f}   ridge {rmse(log_price[test_rows][is_thin_combo], ridge_predictions[is_thin_combo]):.3f}")
 debrief: |
   Ridge wins, and the gap is biggest on the thin combos, the ones with almost no history. In the sample market the true combo effects are all zero (premiums only add), so the ideal combo coefficients are 0 and ridge gets closer by shrinking. In real data some combos may genuinely matter; validation tells you how much shrinkage the data supports.

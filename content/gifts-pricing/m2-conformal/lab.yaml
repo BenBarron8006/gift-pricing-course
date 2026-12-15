@@ -3,44 +3,54 @@ intro: |
   Lantern Cat: fit on days 0–29 (the "model" is just the training median of log-price), calibrate on days 30–44, then grade on days 45–59.
 predict: "Coverage on the calibration period is 90% by construction. Will coverage on the test period be above, at, or below 90%?"
 starter: |
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  g["y"] = np.log(g.price_gram)
-  g["day"] = (g.ts - g.ts.min().normalize()).dt.days
-  train, cal, test = g[g.day < 30], g[(g.day >= 30) & (g.day < 45)], g[g.day >= 45]
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+  collection_sales["day"] = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days
+  train_sales = collection_sales[collection_sales.day < 30]
+  calibration_sales = collection_sales[(collection_sales.day >= 30) & (collection_sales.day < 45)]
+  test_sales = collection_sales[collection_sales.day >= 45]
 
-  y_hat = train.y.median()              # the "model"
-  scores = np.sort((cal.y - y_hat).abs().to_numpy())
-  n = len(scores)
-  k = None        # TODO: ceil((n + 1) * 0.9)
-  q = None        # TODO: the k-th smallest score (careful: Python indexes from 0)
+  predicted_log_price = train_sales.log_price.median()              # the "model"
+  calibration_errors = np.sort((calibration_sales.log_price - predicted_log_price).abs().to_numpy())
+  n_calibration = len(calibration_errors)
+  rank_k = None        # TODO: ceil((n_calibration + 1) * 0.9)
+  interval_half_width = None        # TODO: the rank_k-th smallest error (careful: Python indexes from 0)
 
-  if q is not None:
-      cov_test = ((test.y - y_hat).abs() <= q).mean()
-      print(f"interval: {np.exp(y_hat - q):.1f} to {np.exp(y_hat + q):.1f} Gram")
-      print(f"test coverage: {cov_test:.1%}")
+  if interval_half_width is not None:
+      test_coverage = ((test_sales.log_price - predicted_log_price).abs() <= interval_half_width).mean()
+      print(f"interval: {np.exp(predicted_log_price - interval_half_width):.1f} to {np.exp(predicted_log_price + interval_half_width):.1f} Gram")
+      print(f"test coverage: {test_coverage:.1%}")
       # Coverage day by day, to see drift
-      daily = test.assign(inside=(test.y - y_hat).abs() <= q).groupby("day").inside.mean()
-      daily.plot(marker="o"); plt.axhline(0.9, color="k", ls="--"); plt.title("daily coverage"); plt.show()
+      daily_coverage = test_sales.assign(inside=(test_sales.log_price - predicted_log_price).abs() <= interval_half_width).groupby("day").inside.mean()
+      daily_coverage.plot(marker="o")
+      plt.axhline(0.9, color="k", ls="--")
+      plt.title("daily coverage")
+      plt.show()
 check: |
-  _k = int(np.ceil((n + 1) * 0.9))
-  check(k == _k, "k = ceil((n + 1) * 0.9)")
-  check(q is not None and q == scores[_k - 1], "q is the k-th smallest score")
-  check(q is not None and 0.6 < ((test.y - y_hat).abs() <= q).mean() < 1.0, "test coverage computed")
+  _k = int(np.ceil((n_calibration + 1) * 0.9))
+  check(rank_k == _k, "k = ceil((n + 1) * 0.9)")
+  check(interval_half_width is not None and interval_half_width == calibration_errors[_k - 1], "q is the rank_k-th smallest error")
+  check(interval_half_width is not None and 0.6 < ((test_sales.log_price - predicted_log_price).abs() <= interval_half_width).mean() < 1.0, "test coverage computed")
 solution: |
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  g["y"] = np.log(g.price_gram)
-  g["day"] = (g.ts - g.ts.min().normalize()).dt.days
-  train, cal, test = g[g.day < 30], g[(g.day >= 30) & (g.day < 45)], g[g.day >= 45]
-  y_hat = train.y.median()
-  scores = np.sort((cal.y - y_hat).abs().to_numpy())
-  n = len(scores)
-  k = int(np.ceil((n + 1) * 0.9))
-  q = scores[k - 1]
-  cov_test = ((test.y - y_hat).abs() <= q).mean()
-  print(f"interval: {np.exp(y_hat - q):.1f} to {np.exp(y_hat + q):.1f} Gram")
-  print(f"test coverage: {cov_test:.1%}")
-  daily = test.assign(inside=(test.y - y_hat).abs() <= q).groupby("day").inside.mean()
-  daily.plot(marker="o"); plt.axhline(0.9, color="k", ls="--"); plt.title("daily coverage"); plt.show()
-  print("median log-price shift, test vs train:", round(test.y.median() - y_hat, 3))
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+  collection_sales["day"] = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days
+  train_sales = collection_sales[collection_sales.day < 30]
+  calibration_sales = collection_sales[(collection_sales.day >= 30) & (collection_sales.day < 45)]
+  test_sales = collection_sales[collection_sales.day >= 45]
+  predicted_log_price = train_sales.log_price.median()
+  calibration_errors = np.sort((calibration_sales.log_price - predicted_log_price).abs().to_numpy())
+  n_calibration = len(calibration_errors)
+  rank_k = int(np.ceil((n_calibration + 1) * 0.9))
+  interval_half_width = calibration_errors[rank_k - 1]
+  test_coverage = ((test_sales.log_price - predicted_log_price).abs() <= interval_half_width).mean()
+  print(f"interval: {np.exp(predicted_log_price - interval_half_width):.1f} to {np.exp(predicted_log_price + interval_half_width):.1f} Gram")
+  print(f"test coverage: {test_coverage:.1%}")
+  daily_coverage = test_sales.assign(inside=(test_sales.log_price - predicted_log_price).abs() <= interval_half_width).groupby("day").inside.mean()
+  daily_coverage.plot(marker="o")
+  plt.axhline(0.9, color="k", ls="--")
+  plt.title("daily coverage")
+  plt.show()
+  print("median log-price shift, test vs train:", round(test_sales.log_price.median() - predicted_log_price, 3))
 debrief: |
-  Test coverage comes in under 90%, and the daily plot shows it sliding. The last line says why: the collection's price level moved between training and test. Conformal did its job; the *market* broke exchangeability. Try `y_hat = cal.y.median()` (a more recent center) and see how much coverage recovers. That reuses the calibration data, so treat it as a diagnostic, not a valid interval. Then do the milestone: three intervals per collection on your data, written down today, graded next week.
+  Test coverage comes in under 90%, and the daily plot shows it sliding. The last line says why: the collection's price level moved between training and test. Conformal did its job; the *market* broke exchangeability. Try `predicted_log_price = calibration_sales.log_price.median()` (a more recent center) and see how much coverage recovers. That reuses the calibration data, so treat it as a diagnostic, not a valid interval. Then do the milestone: three intervals per collection on your data, written down today, graded next week.

@@ -7,54 +7,54 @@ predict: >-
   With 4× as many sales, how much smaller is the typical error? And with heavy-tailed noise, which estimator is most accurate?
 code: |
   # Sliders: move them and the code reruns.
-  n = param("sales in the sample", 20, 2, 400)
-  tails = choose("noise", "heavy tails", ["normal", "heavy tails"])
+  sales_in_sample = param("sales in the sample", 20, 2, 400)
+  noise_type = choose("noise", "heavy tails", ["normal", "heavy tails"])
 
   true_price = 20.0   # Gram. We know it because we made the data up.
   noise_sd = 0.25     # log scale: a typical sale is ~25% off the true price
 
-  def one_sample(rng, n):
+  def one_sample(random_generator, sales_in_sample):
       """n fake sales of the same gift."""
-      if tails == "normal":
-          e = rng.normal(0, noise_sd, n)
+      if noise_type == "normal":
+          noise = random_generator.normal(0, noise_sd, sales_in_sample)
       else:  # t distribution, 3 degrees of freedom: mostly calm, a few wild sales
-          e = rng.standard_t(3, n) * noise_sd / np.sqrt(3)
-      return true_price * np.exp(e)
+          noise = random_generator.standard_t(3, sales_in_sample) * noise_sd / np.sqrt(3)
+      return true_price * np.exp(noise)
 
   # ---- the algorithms under test: each turns n prices into one estimate ----
-  def est_mean(x):
-      return x.mean()
+  def est_mean(prices):
+      return prices.mean()
 
-  def est_median(x):
-      return np.median(x)
+  def est_median(prices):
+      return np.median(prices)
 
-  def est_trimmed(x):  # drop the top and bottom 10%, average the rest
-      k = len(x) // 10
-      return np.sort(x)[k:len(x) - k].mean()
+  def est_trimmed(prices):  # drop the top and bottom 10%, average the rest
+      size = len(prices) // 10
+      return np.sort(prices)[size:len(prices) - size].mean()
 
   estimators = {"mean": est_mean, "median": est_median, "trimmed mean": est_trimmed}
 
   # Run the experiment 2000 times and look at the spread of answers.
-  res = repeat(lambda rng: {name: f(one_sample(rng, n)) for name, f in estimators.items()}, n=2000)
-  err = np.log(res / true_price)   # log error: 0.10 means about 10% too high
-  print(f"n = {n}, {tails} noise")
-  print(pd.DataFrame({"typical error (sd)": err.std(), "bias (avg error)": err.mean()}).round(3))
+  results = repeat(lambda random_generator: {label: estimator(one_sample(random_generator, sales_in_sample)) for label, estimator in estimators.items()}, times=2000)
+  log_errors = np.log(results / true_price)   # log error: 0.10 means about 10% too high
+  print(f"n = {sales_in_sample}, {noise_type} noise")
+  print(pd.DataFrame({"typical error (sd)": log_errors.std(), "bias (avg error)": log_errors.mean()}).round(3))
 
-  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
-  for name in estimators:
-      ax[0].hist(err[name], bins=60, range=(-0.5, 0.5), alpha=0.5, label=name)
-  ax[0].set_title(f"error of each estimate, n = {n}")
-  ax[0].legend()
+  fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
+  for label in estimators:
+      axes[0].hist(log_errors[label], bins=60, range=(-0.5, 0.5), alpha=0.5, label=label)
+  axes[0].set_title(f"error of each estimate, n = {sales_in_sample}")
+  axes[0].legend()
 
   # The √n rule: how the median's error shrinks with sample size.
-  ns = np.unique(np.geomspace(2, 400, 14).astype(int))
-  sd = [np.log(repeat(lambda rng: est_median(one_sample(rng, k)), n=400, seed=1) / true_price).std() for k in ns]
-  ax[1].loglog(ns, sd, "o-", label="median: measured")
-  ax[1].loglog(ns, sd[0] * np.sqrt(ns[0] / ns), "k--", label="1/√n")
-  ax[1].axvline(n, color="gray", lw=1)
-  ax[1].set_xlabel("sales in the sample")
-  ax[1].set_title("typical error vs n")
-  ax[1].legend()
+  sample_sizes = np.unique(np.geomspace(2, 400, 14).astype(int))
+  median_error = [np.log(repeat(lambda random_generator: est_median(one_sample(random_generator, size)), times=400, seed=1) / true_price).std() for size in sample_sizes]
+  axes[1].loglog(sample_sizes, median_error, "o-", label="median: measured")
+  axes[1].loglog(sample_sizes, median_error[0] * np.sqrt(sample_sizes[0] / sample_sizes), "k--", label="1/√n")
+  axes[1].axvline(sales_in_sample, color="gray", lw=1)
+  axes[1].set_xlabel("sales in the sample")
+  axes[1].set_title("typical error vs n")
+  axes[1].legend()
   plt.show()
 try:
   - >-

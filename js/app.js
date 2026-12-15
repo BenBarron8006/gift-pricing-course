@@ -478,18 +478,19 @@ async function viewSelfTest(m) {
 // param()/choose() (py/labkit.py) to get sliders; moving one reruns the code.
 const NEW_FILE = `# Your algorithm. Helpers: param(), choose(), simulate_market(), repeat(), walk_forward(), score().
 # Click "Explain code" and then any name to see what it does.
-spd = param("sales per day", 10, 1, 100)
-vol = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
-mk = simulate_market(days=60, sales_per_day=spd, vol=vol, seed=1)
+sales_per_day = param("sales per day", 10, 1, 100)
+volatility = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
+market = simulate_market(days=60, sales_per_day=sales_per_day, vol=volatility, seed=1)
 
 def my_pricer(history, today):
     """Predict today's sales from earlier ones: return (point, lo, hi) in Gram."""
-    recent = np.log(history.price.tail(30))
-    c = recent.median()
-    q = np.quantile(np.abs(recent - c), 0.9)
-    return np.exp(c), np.exp(c - q), np.exp(c + q)
+    recent_log_prices = np.log(history.price.tail(30))          # the last 30 sales, in log
+    center = recent_log_prices.median()
+    half_width = np.quantile(np.abs(recent_log_prices - center), 0.9)
+    return np.exp(center), np.exp(center - half_width), np.exp(center + half_width)
 
-print(pd.Series(score(walk_forward(my_pricer, mk))).round(3).to_string())
+predictions = walk_forward(my_pricer, market)
+print(pd.Series(score(predictions)).round(3).to_string())
 `;
 
 function labState() {
@@ -621,7 +622,7 @@ function labPage({ code0, saved, onCode, onValues, onRan, tutorKey, tutorIntro, 
   tutor.setContext(tutorKey, () => {
     const o = out.innerText.trim();
     const vals = Object.entries(values).map(([k, v]) => `${k} = ${v}`).join(", ");
-    return `${tutorIntro()}\n\nHelpers available (py/labkit.py): param(name, default, lo, hi, step) makes a slider; choose(name, default, options) a dropdown; simulate_market(days, sales_per_day, vol, drift, noise, tails, n_models, model_sd, shock_day, shock, base, seed) returns fake sales with columns day, ts, model, price, true_price, true_log; repeat(trial, n) runs trial(rng) n times; walk_forward(pricer, sales) tests pricer(history, today) -> (point, lo, hi); score(preds) and scoreboard({name: pricer}, sales) grade it. Also np, pd, plt, and the course data sales, listings.\nSlider values right now: ${vals || "defaults"}.\n\nStudent's code:\n\`\`\`python\n${code.value}\n\`\`\`\n\n${o ? "Last output (truncated):\n" + o.slice(-2500) : "Not run yet."}`;
+    return `${tutorIntro()}\n\nHelpers available (py/labkit.py): param(name, default, lo, hi, step) makes a slider; choose(name, default, options) a dropdown; simulate_market(days, sales_per_day, vol, drift, noise, tails, n_models, model_sd, shock_day, shock, base, seed) returns fake sales with columns day, ts, model, price, true_price, true_log; repeat(trial, times) runs trial(random_generator) that many times; walk_forward(pricer, sales) tests pricer(history, today) -> (point, lo, hi); score(preds) and scoreboard({name: pricer}, sales) grade it. Also np, pd, plt, and the course data sales, listings.\nSlider values right now: ${vals || "defaults"}.\n\nStudent's code:\n\`\`\`python\n${code.value}\n\`\`\`\n\n${o ? "Last output (truncated):\n" + o.slice(-2500) : "Not run yet."}`;
   });
   return { go };
 }

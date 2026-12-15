@@ -3,51 +3,55 @@ intro: |
   Same features as 3.2 but **without** day dummies (you can't have a dummy for a day that hasn't happened yet). Compare 5-fold random CV with a single time split: train on days 0–44, test on 45–59.
 predict: "Which will show the larger RMSE: random 5-fold CV, or the time split? By how much?"
 starter: |
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  y = np.log(g.price_gram).to_numpy()
-  day = (g.ts - g.ts.min().normalize()).dt.days.to_numpy()
-  X = pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
-                 (g.mint < 100).astype(float).rename("m100"),
-                 ((g.mint >= 100) & (g.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy()
-  X = np.c_[np.ones(len(X)), X]
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  day_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days.to_numpy()
+  features = pd.concat([pd.get_dummies(collection_sales[["model", "backdrop", "symbol"]], dtype=float),
+                 (collection_sales.mint < 100).astype(float).rename("m100"),
+                 ((collection_sales.mint >= 100) & (collection_sales.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy()
+  features = np.c_[np.ones(len(features)), features]
 
-  def fit_rmse(train, test):
-      beta = np.linalg.lstsq(X[train], y[train], rcond=None)[0]
-      return np.sqrt(np.mean((y[test] - X[test] @ beta) ** 2))
+  def fit_rmse(train_rows, test_rows):
+      coefficients = np.linalg.lstsq(features[train_rows], log_price[train_rows], rcond=None)[0]
+      return np.sqrt(np.mean((log_price[test_rows] - features[test_rows] @ coefficients) ** 2))
 
-  rng = np.random.default_rng(0)
-  fold = rng.integers(0, 5, len(y))
-  random_rmse = None   # TODO: average fit_rmse over the 5 folds (train = fold != k, test = fold == k)
-  time_rmse = None     # TODO: train = day < 45, test = day >= 45
+  random_generator = np.random.default_rng(0)
+  fold_of_sale = random_generator.integers(0, 5, len(log_price))
+  random_rmse = None   # TODO: average fit_rmse over the 5 folds (train_rows = fold_of_sale != fold, test_rows = fold_of_sale == fold)
+  time_rmse = None     # TODO: train_rows = day_number < 45, test_rows = day_number >= 45
 
   print("random 5-fold RMSE:", random_rmse)
   print("time-split RMSE:   ", time_rmse)
 check: |
-  _r = np.mean([fit_rmse(fold != k, fold == k) for k in range(5)])
-  _t = fit_rmse(day < 45, day >= 45)
+  _r = np.mean([fit_rmse(fold_of_sale != fold, fold_of_sale == fold) for fold in range(5)])
+  _t = fit_rmse(day_number < 45, day_number >= 45)
   check(random_rmse is not None and abs(random_rmse - _r) < 1e-9, "random CV averaged over 5 folds")
   check(time_rmse is not None and abs(time_rmse - _t) < 1e-9, "time split: train before day 45, test after")
   check(time_rmse is not None and random_rmse is not None and time_rmse > random_rmse, "the time split shows the larger, honest error")
 solution: |
-  g = sales[sales.collection == "Lantern Cat"].copy()
-  y = np.log(g.price_gram).to_numpy()
-  day = (g.ts - g.ts.min().normalize()).dt.days.to_numpy()
-  X = pd.concat([pd.get_dummies(g[["model", "backdrop", "symbol"]], dtype=float),
-                 (g.mint < 100).astype(float).rename("m100"),
-                 ((g.mint >= 100) & (g.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy()
-  X = np.c_[np.ones(len(X)), X]
-  def fit_rmse(train, test):
-      beta = np.linalg.lstsq(X[train], y[train], rcond=None)[0]
-      return np.sqrt(np.mean((y[test] - X[test] @ beta) ** 2))
-  rng = np.random.default_rng(0)
-  fold = rng.integers(0, 5, len(y))
-  random_rmse = np.mean([fit_rmse(fold != k, fold == k) for k in range(5)])
-  time_rmse = fit_rmse(day < 45, day >= 45)
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  day_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days.to_numpy()
+  features = pd.concat([pd.get_dummies(collection_sales[["model", "backdrop", "symbol"]], dtype=float),
+                 (collection_sales.mint < 100).astype(float).rename("m100"),
+                 ((collection_sales.mint >= 100) & (collection_sales.mint < 1000)).astype(float).rename("m1000")], axis=1).to_numpy()
+  features = np.c_[np.ones(len(features)), features]
+  def fit_rmse(train_rows, test_rows):
+      coefficients = np.linalg.lstsq(features[train_rows], log_price[train_rows], rcond=None)[0]
+      return np.sqrt(np.mean((log_price[test_rows] - features[test_rows] @ coefficients) ** 2))
+  random_generator = np.random.default_rng(0)
+  fold_of_sale = random_generator.integers(0, 5, len(log_price))
+  random_rmse = np.mean([fit_rmse(fold_of_sale != fold, fold_of_sale == fold) for fold in range(5)])
+  time_rmse = fit_rmse(day_number < 45, day_number >= 45)
   print("random 5-fold RMSE:", round(random_rmse, 3))
   print("time-split RMSE:   ", round(time_rmse, 3))
   # Where does the time-split error come from? Mean residual by test day:
-  beta = np.linalg.lstsq(X[day < 45], y[day < 45], rcond=None)[0]
-  r = pd.Series(y - X @ beta).groupby(day).mean()
-  r.plot(marker="o"); plt.axvline(44.5, color="k", ls="--"); plt.ylabel("mean residual"); plt.title("residual by day"); plt.show()
+  coefficients = np.linalg.lstsq(features[day_number < 45], log_price[day_number < 45], rcond=None)[0]
+  mean_residual_by_day = pd.Series(log_price - features @ coefficients).groupby(day_number).mean()
+  mean_residual_by_day.plot(marker="o")
+  plt.axvline(44.5, color="k", ls="--")
+  plt.ylabel("mean residual")
+  plt.title("residual by day")
+  plt.show()
 debrief: |
   The time split is clearly worse, and the residual-by-day plot shows why: after the cutoff the residuals drift away from zero. The attribute premiums are fine; the **market level** moved. Skill 3.5 fixes the level with recent sales, and Module 5 makes it a proper index.

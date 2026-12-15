@@ -3,46 +3,52 @@ intro: |
   Regress Lantern Cat log-price on log model rarity with `np.linalg.lstsq`, then read the slope as a percent.
 predict: "Rarer → pricier, so the slope on log(rarity) is negative. Guess its size: how much pricier is a model that's half as common?"
 starter: |
-  g = sales[sales.collection == "Lantern Cat"]
-  y = np.log(g.price_gram).to_numpy()
-  x = np.log(g.model_rarity).to_numpy()
+  collection_sales = sales[sales.collection == "Lantern Cat"]
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  log_rarity = np.log(collection_sales.model_rarity).to_numpy()
 
-  X = None             # TODO: design matrix with a column of ones and a column of x
-  beta = None          # TODO: np.linalg.lstsq(X, y, rcond=None)[0]
+  features = None             # TODO: design matrix with a column of ones and a column of log_rarity
+  coefficients = None          # TODO: np.linalg.lstsq(features, log_price, rcond=None)[0]
 
-  if beta is not None:
-      b0, b1 = beta
-      resid = y - X @ beta
-      print("slope on log(rarity):", round(b1, 3))
-      print("raw sd of log price:", round(y.std(), 3), " residual sd:", round(resid.std(), 3))
+  if coefficients is not None:
+      intercept, slope = coefficients
+      residuals = log_price - features @ coefficients
+      print("slope on log(rarity):", round(slope, 3))
+      print("raw sd of log price:", round(log_price.std(), 3), " residual sd:", round(residuals.std(), 3))
 
-  half_premium = None  # TODO: % premium for a model half as common: exp(-log(2) * b1) - 1, times 100
-  print("half as common ->", half_premium, "% pricier")
+  premium_if_half_as_common = None  # TODO: % premium for a model half as common: exp(-log(2) * slope) - 1, times 100
+  print("half as common ->", premium_if_half_as_common, "% pricier")
 
-  plt.scatter(x, y, s=3, alpha=.3)
-  if beta is not None:
-      xs = np.linspace(x.min(), x.max(), 50); plt.plot(xs, b0 + b1 * xs, "r")
-  plt.xlabel("log model rarity (‰)"); plt.ylabel("log price"); plt.show()
+  plt.scatter(log_rarity, log_price, s=3, alpha=.3)
+  if coefficients is not None:
+      rarity_line = np.linspace(log_rarity.min(), log_rarity.max(), 50)
+      plt.plot(rarity_line, intercept + slope * rarity_line, "r")
+  plt.xlabel("log model rarity (‰)")
+  plt.ylabel("log price")
+  plt.show()
 check: |
-  _X = np.c_[np.ones(len(x)), x]
-  _b = np.linalg.lstsq(_X, y, rcond=None)[0]
-  check(beta is not None and np.allclose(beta, _b), "least-squares coefficients")
-  check(beta is not None and beta[1] < 0, "the slope is negative (rarer is pricier)")
-  check(half_premium is not None and abs(half_premium - 100 * (np.exp(-np.log(2) * _b[1]) - 1)) < 0.1, "half-rarity premium = exp(-log 2 * slope) - 1")
+  _X = np.c_[np.ones(len(log_rarity)), log_rarity]
+  _b = np.linalg.lstsq(_X, log_price, rcond=None)[0]
+  check(coefficients is not None and np.allclose(coefficients, _b), "least-squares coefficients")
+  check(coefficients is not None and coefficients[1] < 0, "the slope is negative (rarer is pricier)")
+  check(premium_if_half_as_common is not None and abs(premium_if_half_as_common - 100 * (np.exp(-np.log(2) * _b[1]) - 1)) < 0.1, "half-rarity premium = exp(-log 2 * slope) - 1")
 solution: |
-  g = sales[sales.collection == "Lantern Cat"]
-  y = np.log(g.price_gram).to_numpy()
-  x = np.log(g.model_rarity).to_numpy()
-  X = np.c_[np.ones(len(x)), x]
-  beta = np.linalg.lstsq(X, y, rcond=None)[0]
-  b0, b1 = beta
-  resid = y - X @ beta
-  print("slope on log(rarity):", round(b1, 3))
-  print("raw sd of log price:", round(y.std(), 3), " residual sd:", round(resid.std(), 3))
-  half_premium = 100 * (np.exp(-np.log(2) * b1) - 1)
-  print("half as common ->", round(half_premium, 1), "% pricier")
-  plt.scatter(x, y, s=3, alpha=.3)
-  xs = np.linspace(x.min(), x.max(), 50); plt.plot(xs, b0 + b1 * xs, "r")
-  plt.xlabel("log model rarity (‰)"); plt.ylabel("log price"); plt.show()
+  collection_sales = sales[sales.collection == "Lantern Cat"]
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  log_rarity = np.log(collection_sales.model_rarity).to_numpy()
+  features = np.c_[np.ones(len(log_rarity)), log_rarity]
+  coefficients = np.linalg.lstsq(features, log_price, rcond=None)[0]
+  intercept, slope = coefficients
+  residuals = log_price - features @ coefficients
+  print("slope on log(rarity):", round(slope, 3))
+  print("raw sd of log price:", round(log_price.std(), 3), " residual sd:", round(residuals.std(), 3))
+  premium_if_half_as_common = 100 * (np.exp(-np.log(2) * slope) - 1)
+  print("half as common ->", round(premium_if_half_as_common, 1), "% pricier")
+  plt.scatter(log_rarity, log_price, s=3, alpha=.3)
+  rarity_line = np.linspace(log_rarity.min(), log_rarity.max(), 50)
+  plt.plot(rarity_line, intercept + slope * rarity_line, "r")
+  plt.xlabel("log model rarity (‰)")
+  plt.ylabel("log price")
+  plt.show()
 debrief: |
   One number, rarity, already cuts the spread of log price noticeably. But look at the scatter: at each rarity there's a vertical stripe of sales, and the stripes don't sit evenly around the line. Each model has its own premium beyond rarity, plus backdrops and symbols. Next skill: give each its own coefficient.

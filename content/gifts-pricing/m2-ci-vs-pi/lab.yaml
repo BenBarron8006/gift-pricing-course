@@ -3,42 +3,48 @@ intro: |
   Build both intervals for Ice Comet from its first 30 days, then count how many of the *following week's* sales fall inside each.
 predict: "What share of next week's sales will land inside the 90% CI? Inside the 90% PI?"
 starter: |
-  g = sales[sales.collection == "Ice Comet"].copy()
-  g["y"] = np.log(g.price_gram)
-  day = (g.ts - g.ts.min().normalize()).dt.days
-  past, nxt = g[day < 30], g[(day >= 30) & (day < 37)]
+  collection_sales = sales[sales.collection == "Ice Comet"].copy()
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+  day_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days
+  past_sales = collection_sales[day_number < 30]
+  next_week_sales = collection_sales[(day_number >= 30) & (day_number < 37)]
 
-  n, ybar, s = len(past), past.y.mean(), past.y.std()
-  z = 1.645
-  ci_half = None   # TODO
-  pi_half = None   # TODO
+  n_sales = len(past_sales)
+  mean_log_price = past_sales.log_price.mean()
+  sd_log_price = past_sales.log_price.std()
+  z_90 = 1.645
+  ci_half_width = None   # TODO
+  pi_half_width = None   # TODO
 
-  cov_ci = None    # TODO: share of nxt.y within ybar ± ci_half
-  cov_pi = None    # TODO: share of nxt.y within ybar ± pi_half
+  ci_coverage = None    # TODO: share of next_week_sales.log_price within mean_log_price ± ci_half_width
+  pi_coverage = None    # TODO: share of next_week_sales.log_price within mean_log_price ± pi_half_width
 
-  if pi_half is not None:
-      print(f"typical price {np.exp(ybar):.1f} Gram")
-      print(f"90% CI  {np.exp(ybar - ci_half):.1f} to {np.exp(ybar + ci_half):.1f}  covers {cov_ci:.0%} of next week")
-      print(f"90% PI  {np.exp(ybar - pi_half):.1f} to {np.exp(ybar + pi_half):.1f}  covers {cov_pi:.0%} of next week")
+  if pi_half_width is not None:
+      print(f"typical price {np.exp(mean_log_price):.1f} Gram")
+      print(f"90% CI  {np.exp(mean_log_price - ci_half_width):.1f} to {np.exp(mean_log_price + ci_half_width):.1f}  covers {ci_coverage:.0%} of next week")
+      print(f"90% PI  {np.exp(mean_log_price - pi_half_width):.1f} to {np.exp(mean_log_price + pi_half_width):.1f}  covers {pi_coverage:.0%} of next week")
 check: |
-  _ok = pi_half is not None and ci_half is not None and cov_pi is not None
-  check(_ok and abs(ci_half - z * s / np.sqrt(n)) < 1e-9, "CI half-width = z s / sqrt(n)")
-  check(_ok and abs(pi_half - z * s * np.sqrt(1 + 1 / n)) < 1e-9, "PI half-width = z s sqrt(1 + 1/n)")
-  check(_ok and abs(cov_pi - ((nxt.y - ybar).abs() < pi_half).mean()) < 1e-9, "coverage computed on next week's sales")
-  check(_ok and cov_ci < 0.3 < cov_pi, "the CI covers few next sales, the PI covers most")
+  _ok = pi_half_width is not None and ci_half_width is not None and pi_coverage is not None
+  check(_ok and abs(ci_half_width - z_90 * sd_log_price / np.sqrt(n_sales)) < 1e-9, "CI half-width = z s / sqrt(n)")
+  check(_ok and abs(pi_half_width - z_90 * sd_log_price * np.sqrt(1 + 1 / n_sales)) < 1e-9, "PI half-width = z s sqrt(1 + 1/n)")
+  check(_ok and abs(pi_coverage - ((next_week_sales.log_price - mean_log_price).abs() < pi_half_width).mean()) < 1e-9, "coverage computed on next week's sales")
+  check(_ok and ci_coverage < 0.3 < pi_coverage, "the CI covers few next sales, the PI covers most")
 solution: |
-  g = sales[sales.collection == "Ice Comet"].copy()
-  g["y"] = np.log(g.price_gram)
-  day = (g.ts - g.ts.min().normalize()).dt.days
-  past, nxt = g[day < 30], g[(day >= 30) & (day < 37)]
-  n, ybar, s = len(past), past.y.mean(), past.y.std()
-  z = 1.645
-  ci_half = z * s / np.sqrt(n)
-  pi_half = z * s * np.sqrt(1 + 1 / n)
-  cov_ci = ((nxt.y - ybar).abs() < ci_half).mean()
-  cov_pi = ((nxt.y - ybar).abs() < pi_half).mean()
-  print(f"typical price {np.exp(ybar):.1f} Gram")
-  print(f"90% CI  {np.exp(ybar - ci_half):.1f} to {np.exp(ybar + ci_half):.1f}  covers {cov_ci:.0%} of next week")
-  print(f"90% PI  {np.exp(ybar - pi_half):.1f} to {np.exp(ybar + pi_half):.1f}  covers {cov_pi:.0%} of next week")
+  collection_sales = sales[sales.collection == "Ice Comet"].copy()
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+  day_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days
+  past_sales = collection_sales[day_number < 30]
+  next_week_sales = collection_sales[(day_number >= 30) & (day_number < 37)]
+  n_sales = len(past_sales)
+  mean_log_price = past_sales.log_price.mean()
+  sd_log_price = past_sales.log_price.std()
+  z_90 = 1.645
+  ci_half_width = z_90 * sd_log_price / np.sqrt(n_sales)
+  pi_half_width = z_90 * sd_log_price * np.sqrt(1 + 1 / n_sales)
+  ci_coverage = ((next_week_sales.log_price - mean_log_price).abs() < ci_half_width).mean()
+  pi_coverage = ((next_week_sales.log_price - mean_log_price).abs() < pi_half_width).mean()
+  print(f"typical price {np.exp(mean_log_price):.1f} Gram")
+  print(f"90% CI  {np.exp(mean_log_price - ci_half_width):.1f} to {np.exp(mean_log_price + ci_half_width):.1f}  covers {ci_coverage:.0%} of next week")
+  print(f"90% PI  {np.exp(mean_log_price - pi_half_width):.1f} to {np.exp(mean_log_price + pi_half_width):.1f}  covers {pi_coverage:.0%} of next week")
 debrief: |
   The CI covers a few percent of next week's sales; it was never meant to. The PI covers close to 90%. The PI here is for "a random Ice Comet sale", so it's wide: it mixes every model and backdrop. Pricing *one item* needs the attribute models of Module 3, which narrow it a lot.

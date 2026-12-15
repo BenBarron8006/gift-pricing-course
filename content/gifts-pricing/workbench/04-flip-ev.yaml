@@ -8,38 +8,38 @@ predict: >-
 code: |
   discount = param("buy discount vs value", 0.10, 0.0, 0.40, 0.01)
   fee = param("fee on the sale", 0.02, 0.0, 0.10, 0.005)
-  hold = param("days until it resells", 5, 1, 30)
-  vol = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
+  hold_days = param("days until it resells", 5, 1, 30)
+  daily_vol = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
   resale_sd = param("resale price noise (log sd)", 0.20, 0.0, 0.50, 0.01)
   p_fill = param("chance you get it before a bot", 0.3, 0.05, 1.0, 0.05)
 
-  def flip(rng, discount=discount):
+  def flip(random_generator, discount=discount):
       """Profit in Gram per attempt, for a gift worth 1 Gram today."""
-      if rng.random() > p_fill:
+      if random_generator.random() > p_fill:
           return {"filled": False, "profit": 0.0}      # a bot bought it first
-      buy = 1 - discount
-      value_later = np.exp(rng.normal(0, vol * np.sqrt(hold)))     # market moved
-      sell = value_later * np.exp(rng.normal(-resale_sd**2 / 2, resale_sd))  # noisy, unbiased resale
-      return {"filled": True, "profit": sell * (1 - fee) - buy}
+      buy_price = 1 - discount
+      value_later = np.exp(random_generator.normal(0, daily_vol * np.sqrt(hold_days)))     # market moved
+      sell_price = value_later * np.exp(random_generator.normal(-resale_sd**2 / 2, resale_sd))  # noisy, unbiased resale
+      return {"filled": True, "profit": sell_price * (1 - fee) - buy_price}
 
-  r = repeat(flip, n=20000)
-  done = r.profit[r.filled]
-  print(f"expected profit per attempt: {r.profit.mean():+.3f} Gram per Gram of value")
-  print(f"expected profit per completed flip: {done.mean():+.3f}")
-  print(f"completed flips that lose money: {(done < 0).mean():.0%}")
-  print(f"worst 5% of completed flips: {np.quantile(done, 0.05):+.3f}")
+  results = repeat(flip, times=20000)
+  completed_profits = results.profit[results.filled]
+  print(f"expected profit per attempt: {results.profit.mean():+.3f} Gram per Gram of value")
+  print(f"expected profit per completed flip: {completed_profits.mean():+.3f}")
+  print(f"completed flips that lose money: {(completed_profits < 0).mean():.0%}")
+  print(f"worst 5% of completed flips: {np.quantile(completed_profits, 0.05):+.3f}")
 
-  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
-  ax[0].hist(done, bins=80)
-  ax[0].axvline(0, color="k")
-  ax[0].set_title("profit of completed flips")
-  ds = np.linspace(0, 0.4, 21)
-  ev = [repeat(lambda rng: flip(rng, d), n=3000, seed=2).profit.mean() for d in ds]
-  ax[1].plot(ds, ev, "o-")
-  ax[1].axhline(0, color="k")
-  ax[1].axvline(discount, color="gray", lw=1)
-  ax[1].set_xlabel("buy discount")
-  ax[1].set_title("expected profit per attempt")
+  fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
+  axes[0].hist(completed_profits, bins=80)
+  axes[0].axvline(0, color="k")
+  axes[0].set_title("profit of completed flips")
+  discounts = np.linspace(0, 0.4, 21)
+  expected_profits = [repeat(lambda random_generator: flip(random_generator, discount_value), times=3000, seed=2).profit.mean() for discount_value in discounts]
+  axes[1].plot(discounts, expected_profits, "o-")
+  axes[1].axhline(0, color="k")
+  axes[1].axvline(discount, color="gray", lw=1)
+  axes[1].set_xlabel("buy discount")
+  axes[1].set_title("expected profit per attempt")
   plt.show()
 try:
   - >-

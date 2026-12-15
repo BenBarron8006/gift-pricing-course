@@ -3,35 +3,35 @@ intro: |
   First check the rank formula with simulated log-normal sales. Then build a real 90% interval from 39 Tiny Rocket sales.
 predict: "With 19 past sales, how often will the 20th fall below the smallest? Below the 10th smallest?"
 starter: |
-  rng = np.random.default_rng(2)
-  n, reps = 19, 50_000
-  sims = np.exp(rng.normal(3, 0.5, size=(reps, n + 1)))   # n past + 1 new, per row
-  past, new = np.sort(sims[:, :n], axis=1), sims[:, n]
+  random_generator = np.random.default_rng(2)
+  n_past, n_simulations = 19, 50_000
+  simulated_prices = np.exp(random_generator.normal(3, 0.5, size=(n_simulations, n_past + 1)))   # n_past past prices + 1 next price, per row
+  past_sorted, next_price = np.sort(simulated_prices[:, :n_past], axis=1), simulated_prices[:, n_past]
 
-  sim_prob = {}
-  for k in [1, 5, 10]:
-      sim_prob[k] = None   # TODO: share of rows where new <= past[:, k-1]
-      print(k, sim_prob[k], "formula:", k / (n + 1))
+  simulated_chance = {}
+  for rank_k in [1, 5, 10]:
+      simulated_chance[rank_k] = None   # TODO: share of rows where next_price <= past_sorted[:, rank_k - 1]
+      print(rank_k, simulated_chance[rank_k], "formula:", rank_k / (n_past + 1))
 
   # A real interval: the 39 most recent Tiny Rocket sales, k = 2
-  tr = np.sort(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[-39:])
-  lo = hi = None           # TODO: 2nd smallest and 2nd largest
-  print("90% PI for the next Tiny Rocket sale:", lo, hi)
+  tiny_rocket_sorted = np.sort(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[-39:])
+  interval_low = interval_high = None           # TODO: 2nd smallest and 2nd largest
+  print("90% PI for the next Tiny Rocket sale:", interval_low, interval_high)
 check: |
-  check(all(sim_prob[k] is not None for k in [1, 5, 10]), "all three probabilities simulated")
-  check(all(sim_prob[k] is not None and abs(sim_prob[k] - k / 20) < 0.01 for k in [1, 5, 10]), "simulation matches k/(n+1)")
-  check(lo == tr[1] and hi == tr[-2], "interval uses the 2nd smallest and 2nd largest")
+  check(all(simulated_chance[rank_k] is not None for rank_k in [1, 5, 10]), "all three probabilities simulated")
+  check(all(simulated_chance[rank_k] is not None and abs(simulated_chance[rank_k] - rank_k / 20) < 0.01 for rank_k in [1, 5, 10]), "simulation matches k/(n+1)")
+  check(interval_low == tiny_rocket_sorted[1] and interval_high == tiny_rocket_sorted[-2], "interval uses the 2nd smallest and 2nd largest")
 solution: |
-  rng = np.random.default_rng(2)
-  n, reps = 19, 50_000
-  sims = np.exp(rng.normal(3, 0.5, size=(reps, n + 1)))
-  past, new = np.sort(sims[:, :n], axis=1), sims[:, n]
-  sim_prob = {}
-  for k in [1, 5, 10]:
-      sim_prob[k] = (new <= past[:, k - 1]).mean()
-      print(k, round(sim_prob[k], 4), "formula:", k / (n + 1))
-  tr = np.sort(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[-39:])
-  lo, hi = tr[1], tr[-2]
-  print("90% PI for the next Tiny Rocket sale:", lo, hi)
+  random_generator = np.random.default_rng(2)
+  n_past, n_simulations = 19, 50_000
+  simulated_prices = np.exp(random_generator.normal(3, 0.5, size=(n_simulations, n_past + 1)))
+  past_sorted, next_price = np.sort(simulated_prices[:, :n_past], axis=1), simulated_prices[:, n_past]
+  simulated_chance = {}
+  for rank_k in [1, 5, 10]:
+      simulated_chance[rank_k] = (next_price <= past_sorted[:, rank_k - 1]).mean()
+      print(rank_k, round(simulated_chance[rank_k], 4), "formula:", rank_k / (n_past + 1))
+  tiny_rocket_sorted = np.sort(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[-39:])
+  interval_low, interval_high = tiny_rocket_sorted[1], tiny_rocket_sorted[-2]
+  print("90% PI for the next Tiny Rocket sale:", interval_low, interval_high)
 debrief: |
-  The simulation matches $k/(n+1)$ to two decimals, and the distribution you simulated from never entered the formula: try changing `rng.normal(3, 0.5, ...)` to anything else and it still holds. That's the point.
+  The simulation matches $k/(n+1)$ to two decimals, and the distribution you simulated from never entered the formula: try changing `random_generator.normal(3, 0.5, ...)` to anything else and it still holds. That's the point.

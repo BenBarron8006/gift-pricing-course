@@ -9,53 +9,59 @@ code: |
   n_sales = param("sales to learn from", 150, 30, 1000, 10)
   n_models = param("number of models", 40, 5, 80)
 
-  mk = simulate_market(days=1, sales_per_day=2 * n_sales, vol=0, n_models=n_models,
+  market = simulate_market(days=1, sales_per_day=2 * n_sales, vol=0, n_models=n_models,
                        model_sd=0.15, noise=0.4, seed=4)
-  rng = np.random.default_rng(1)
-  is_train = rng.random(len(mk)) < 0.5
-  X = pd.get_dummies(mk.model).to_numpy(float)      # one column per model
-  y = np.log(mk.price.to_numpy())
-  Xtr, ytr, Xte, yte = X[is_train], y[is_train], X[~is_train], y[~is_train]
-  true_te = mk.true_log.to_numpy()[~is_train]
-  names = pd.get_dummies(mk.model).columns
-  true_model = np.log(20) + np.array([mk.attrs["model_effect"][m] for m in names])  # each model's true log price
+  random_generator = np.random.default_rng(1)
+  is_train = random_generator.random(len(market)) < 0.5
+  features = pd.get_dummies(market.model).to_numpy(float)      # one column per model
+  log_price = np.log(market.price.to_numpy())
+  train_features = features[is_train]
+  train_log_price = log_price[is_train]
+  test_features = features[~is_train]
+  test_log_price = log_price[~is_train]
+  test_true_log_price = market.true_log.to_numpy()[~is_train]
+  model_names = pd.get_dummies(market.model).columns
+  true_model_log_price = np.log(20) + np.array([market.attrs["model_effect"][model] for model in model_names])  # each model's true log price
 
-  def ridge(X, y, lam):
+  def ridge(features, log_price, penalty_lambda):
       """Ridge by hand: minimise squared error + lam × (sum of squared coefficients)."""
-      xm, ym = X.mean(0), y.mean()
-      Xc, yc = X - xm, y - ym
-      beta = np.linalg.solve(Xc.T @ Xc + lam * np.eye(X.shape[1]), Xc.T @ yc)
-      return lambda Xnew: ym + (Xnew - xm) @ beta, beta
+      feature_means, mean_log_price = features.mean(0), log_price.mean()
+      centered_features, centered_log_price = features - feature_means, log_price - mean_log_price
+      coefficients = np.linalg.solve(centered_features.T @ centered_features + penalty_lambda * np.eye(features.shape[1]), centered_features.T @ centered_log_price)
+      return lambda new_features: mean_log_price + (new_features - feature_means) @ coefficients, coefficients
 
-  lams = np.geomspace(1e-3, 1e3, 40)
+  penalty_lambdas = np.geomspace(1e-3, 1e3, 40)
   rows = []
-  for lam in lams:
-      predict, beta = ridge(Xtr, ytr, lam)
-      rows.append({"lam": lam,
-                   "train error": np.mean(np.abs(predict(Xtr) - ytr)),
-                   "test error": np.mean(np.abs(predict(Xte) - yte)),
-                   "error vs truth": np.mean(np.abs(predict(Xte) - true_te)),
-                   "per-model error vs truth": np.mean(np.abs(predict(np.eye(len(names))) - true_model)),
-                   **{f"b{j}": b for j, b in enumerate(beta[:8])}})
-  R = pd.DataFrame(rows)
-  best = R.loc[R["test error"].idxmin()]
+  for penalty_lambda in penalty_lambdas:
+      predict_log_price, coefficients = ridge(train_features, train_log_price, penalty_lambda)
+      rows.append({"lam": penalty_lambda,
+                   "train error": np.mean(np.abs(predict_log_price(train_features) - train_log_price)),
+                   "test error": np.mean(np.abs(predict_log_price(test_features) - test_log_price)),
+                   "error vs truth": np.mean(np.abs(predict_log_price(test_features) - test_true_log_price)),
+                   "per-model error vs truth": np.mean(np.abs(predict_log_price(np.eye(len(model_names))) - true_model_log_price)),
+                   **{f"b{index}": coef for index, coef in enumerate(coefficients[:8])}})
+  results = pd.DataFrame(rows)
+  best_row = results.loc[results["test error"].idxmin()]
   print(f"{is_train.sum()} training sales, {n_models} models")
-  print(f"best λ = {best.lam:.2f} (≈ pseudo-sales added to every model)")
-  print(f"test error:     {best['test error']:.3f} vs {R['test error'].iloc[0]:.3f} with no shrinkage")
-  print(f"error vs truth: {best['error vs truth']:.3f} vs {R['error vs truth'].iloc[0]:.3f} with no shrinkage")
-  b2 = R.loc[R["per-model error vs truth"].idxmin()]
-  print(f"per model (rare models count as much as popular ones): {b2['per-model error vs truth']:.3f} "
-        f"at λ = {b2.lam:.2f} vs {R['per-model error vs truth'].iloc[0]:.3f} with no shrinkage")
+  print(f"best λ = {best_row.lam:.2f} (≈ pseudo-sales added to every model)")
+  print(f"test error:     {best_row['test error']:.3f} vs {results['test error'].iloc[0]:.3f} with no shrinkage")
+  print(f"error vs truth: {best_row['error vs truth']:.3f} vs {results['error vs truth'].iloc[0]:.3f} with no shrinkage")
+  best_per_model = results.loc[results["per-model error vs truth"].idxmin()]
+  print(f"per model (rare models count as much as popular ones): {best_per_model['per-model error vs truth']:.3f} "
+        f"at λ = {best_per_model.lam:.2f} vs {results['per-model error vs truth'].iloc[0]:.3f} with no shrinkage")
 
-  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
-  for c in ["train error", "test error", "error vs truth", "per-model error vs truth"]:
-      ax[0].plot(R.lam, R[c], label=c)
-  ax[0].axvline(best.lam, color="gray", lw=1)
-  ax[0].set_xscale("log"); ax[0].set_xlabel("λ"); ax[0].legend()
-  ax[0].set_title("error (log scale, mean absolute)")
-  ax[1].plot(R.lam, R[[f"b{j}" for j in range(min(8, n_models))]])
-  ax[1].set_xscale("log"); ax[1].set_xlabel("λ")
-  ax[1].set_title("model premiums shrink toward 0")
+  fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
+  for column in ["train error", "test error", "error vs truth", "per-model error vs truth"]:
+      axes[0].plot(results.lam, results[column], label=column)
+  axes[0].axvline(best_row.lam, color="gray", lw=1)
+  axes[0].set_xscale("log")
+  axes[0].set_xlabel("λ")
+  axes[0].legend()
+  axes[0].set_title("error (log scale, mean absolute)")
+  axes[1].plot(results.lam, results[[f"b{index}" for index in range(min(8, n_models))]])
+  axes[1].set_xscale("log")
+  axes[1].set_xlabel("λ")
+  axes[1].set_title("model premiums shrink toward 0")
   plt.show()
 try:
   - >-
