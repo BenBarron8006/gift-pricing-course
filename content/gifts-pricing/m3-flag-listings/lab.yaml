@@ -82,3 +82,37 @@ solution: |
   print(f"sold within 1 hour: flagged {collection_listings.sold_1h[collection_listings.flag].mean():.0%}, all listings {collection_listings.sold_1h.mean():.0%}")
 debrief: |
   A few percent of listings get flagged, and most of those were gone within the hour. In this synthetic market, deeply underpriced listings are sniped within minutes on purpose, because that's what real traders report. Your edge, if any, is in the flags that survive, or in pricing thin items better than the bots do (Module 4). On your own data, the milestone asks for exactly these two numbers.
+walkthrough:
+  - lines: 2
+    text: |
+      **Load Ridge** from scikit-learn (skill 3.4).
+  - lines: 8
+    text: |
+      **Data with a shared day count.** Lantern Cat sales and listings, each with a `day` number counted from the same start date, so "day 50" means the same day in both. `log_price` is the sales' log prices.
+  - lines: 8
+    text: |
+      **Features that match.** `features(table)` builds the 0/1 columns from skill 3.2. Sales and listings must get the *same* columns in the same order, so both tables are stacked (`pd.concat`), turned into features together, then split back apart: the first `len(collection_sales)` rows are sales, the rest listings.
+  - lines: 16
+    text: |
+      **The daily loop, with three TODOs.** `is_flagged` starts as all False (`np.zeros(n, bool)`). For each listing day:
+
+      - Fit ridge on sales from 16 to 2 days ago, and keep the last 2 days as calibration. `continue` skips a day with too little data.
+      - `calibration_errors`: how far recent sales landed from the model.
+      - **TODO 1:** `level_shift`, the median of those errors. It corrects the model if prices moved since the fit window.
+      - **TODO 2:** the conformal half-width (skill 2.5): sort |error − level shift| and take the ⌈(n+1)·0.9⌉-th smallest. `min(n, ...)` keeps it from running off the end.
+      - **TODO 3:** flag a listing if its log list price is below the prediction minus the half-width: priced lower than 90% of comparable sales would be.
+
+      Every line here is inside the loop, so it's indented.
+    hint: |
+      ```python
+          level_shift = np.median(calibration_errors)
+          sorted_errors = np.sort(np.abs(calibration_errors - level_shift))
+          interval_half_width = sorted_errors[min(len(sorted_errors), int(np.ceil((len(sorted_errors) + 1) * 0.9))) - 1]
+      ```
+      and for the flag:
+      ```python
+          is_flagged[listed_today] = np.log(collection_listings.list_price_gram.to_numpy()[listed_today]) < predicted_log_price - interval_half_width
+      ```
+  - lines: 5
+    text: |
+      **Did flags find real deals?** `sold_1h` is True if a listing sold within an hour of being listed: a sign it was underpriced and someone grabbed it. Compare that share for flagged listings and for all listings. If flags work, flagged ones sell fast far more often.

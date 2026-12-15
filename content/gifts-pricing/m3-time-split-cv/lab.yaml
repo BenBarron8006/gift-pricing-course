@@ -55,3 +55,24 @@ solution: |
   plt.show()
 debrief: |
   The time split is clearly worse, and the residual-by-day plot shows why: after the cutoff the residuals drift away from zero. The attribute premiums are fine; the **market level** moved. Skill 3.5 fixes the level with recent sales, and Module 5 makes it a proper index.
+walkthrough:
+  - lines: 8
+    text: |
+      **Data and features.** Log price, day number, and the same kind of 0/1 columns as skill 3.2 (model, backdrop, symbol, mint buckets), but no day columns: you can't have a column for a day that hasn't happened yet. `.rename("m100")` names a column. The last line adds a column of 1s at the front for the intercept.
+  - lines: 4
+    text: |
+      **A helper: fit on some rows, score on others.** `train_rows` and `test_rows` are True/False arrays. The function fits on the training rows and returns the RMSE on the test rows: the square root of the mean squared error, a typical miss size in log price (0.2 is about 20%).
+  - lines: 5
+    text: |
+      **Two TODOs: two ways to score the same model.**
+
+      1. Random 5-fold CV: every sale gets a random fold 0–4. For each fold, train on the others and test on it, then average the five scores (a list comprehension inside `np.mean`).
+      2. Time split: train on days before 45, test on days 45 and later.
+    hint: |
+      ```python
+      random_rmse = np.mean([fit_rmse(fold_of_sale != fold, fold_of_sale == fold) for fold in range(5)])
+      time_rmse = fit_rmse(day_number < 45, day_number >= 45)
+      ```
+  - lines: 2
+    text: |
+      **Compare.** Random CV lets the model learn from sales on both sides of each test sale in time; the time split doesn't. If prices drifted, the time split's error is the honest one, and it's larger.
