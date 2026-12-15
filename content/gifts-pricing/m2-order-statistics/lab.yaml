@@ -35,3 +35,27 @@ solution: |
   print("90% PI for the next Tiny Rocket sale:", interval_low, interval_high)
 debrief: |
   The simulation matches $k/(n+1)$ to two decimals, and the distribution you simulated from never entered the formula: try changing `random_generator.normal(3, 0.5, ...)` to anything else and it still holds. That's the point.
+walkthrough:
+  - lines: 5
+    text: |
+      **50,000 fake histories.** Each row of `simulated_prices` is one possible history: 19 past prices plus 1 next price, made with lesson 0.3's `np.exp(normal noise)`. `size=(50_000, 20)` makes a grid.
+
+      `simulated_prices[:, :n_past]` means "every row, the first 19 columns": the past prices. `np.sort(..., axis=1)` sorts each row from cheapest to dearest. `simulated_prices[:, n_past]` is "every row, column 19": the next price.
+  - lines: 5
+    text: |
+      **TODO, inside a loop: check the rank rule.** The claim: the chance the next sale lands at or below the k-th cheapest of 19 past sales is k ÷ 20, whatever the prices look like.
+
+      `past_sorted[:, rank_k - 1]` is every row's k-th cheapest price (minus 1, because positions start at 0). Compare `next_price <=` that, take the share of Trues. The line is indented because it's inside the loop.
+    hint: |
+      ```python
+          simulated_chance[rank_k] = (next_price <= past_sorted[:, rank_k - 1]).mean()
+      ```
+  - lines: 4
+    text: |
+      **TODO: a real interval from 39 sales.** `[-39:]` keeps the last 39 sales. With 39 past sales there are 40 gaps for the next sale to fall in, so "between the 2nd smallest and the 2nd largest" leaves 2 gaps out on each side: 36 of 40 = 90%.
+
+      In the sorted array, the 2nd smallest is position 1 and the 2nd largest is position −2 (counting back from the end).
+    hint: |
+      ```python
+      interval_low, interval_high = tiny_rocket_sorted[1], tiny_rocket_sorted[-2]
+      ```

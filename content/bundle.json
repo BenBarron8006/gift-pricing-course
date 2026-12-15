@@ -1331,7 +1331,27 @@
     "starter": "collection_sales = sales[sales.collection == \"Ice Comet\"].copy()\ncollection_sales[\"log_price\"] = np.log(collection_sales.price_gram)\nday_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days\npast_sales = collection_sales[day_number < 30]\nnext_week_sales = collection_sales[(day_number >= 30) & (day_number < 37)]\n\nn_sales = len(past_sales)\nmean_log_price = past_sales.log_price.mean()\nsd_log_price = past_sales.log_price.std()\nz_90 = 1.645\nci_half_width = None   # TODO\npi_half_width = None   # TODO\n\nci_coverage = None    # TODO: share of next_week_sales.log_price within mean_log_price ± ci_half_width\npi_coverage = None    # TODO: share of next_week_sales.log_price within mean_log_price ± pi_half_width\n\nif pi_half_width is not None:\n    print(f\"typical price {np.exp(mean_log_price):.1f} Gram\")\n    print(f\"90% CI  {np.exp(mean_log_price - ci_half_width):.1f} to {np.exp(mean_log_price + ci_half_width):.1f}  covers {ci_coverage:.0%} of next week\")\n    print(f\"90% PI  {np.exp(mean_log_price - pi_half_width):.1f} to {np.exp(mean_log_price + pi_half_width):.1f}  covers {pi_coverage:.0%} of next week\")\n",
     "check": "_ok = pi_half_width is not None and ci_half_width is not None and pi_coverage is not None\ncheck(_ok and abs(ci_half_width - z_90 * sd_log_price / np.sqrt(n_sales)) < 1e-9, \"CI half-width = z s / sqrt(n)\")\ncheck(_ok and abs(pi_half_width - z_90 * sd_log_price * np.sqrt(1 + 1 / n_sales)) < 1e-9, \"PI half-width = z s sqrt(1 + 1/n)\")\ncheck(_ok and abs(pi_coverage - ((next_week_sales.log_price - mean_log_price).abs() < pi_half_width).mean()) < 1e-9, \"coverage computed on next week's sales\")\ncheck(_ok and ci_coverage < 0.3 < pi_coverage, \"the CI covers few next sales, the PI covers most\")\n",
     "solution": "collection_sales = sales[sales.collection == \"Ice Comet\"].copy()\ncollection_sales[\"log_price\"] = np.log(collection_sales.price_gram)\nday_number = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days\npast_sales = collection_sales[day_number < 30]\nnext_week_sales = collection_sales[(day_number >= 30) & (day_number < 37)]\nn_sales = len(past_sales)\nmean_log_price = past_sales.log_price.mean()\nsd_log_price = past_sales.log_price.std()\nz_90 = 1.645\nci_half_width = z_90 * sd_log_price / np.sqrt(n_sales)\npi_half_width = z_90 * sd_log_price * np.sqrt(1 + 1 / n_sales)\nci_coverage = ((next_week_sales.log_price - mean_log_price).abs() < ci_half_width).mean()\npi_coverage = ((next_week_sales.log_price - mean_log_price).abs() < pi_half_width).mean()\nprint(f\"typical price {np.exp(mean_log_price):.1f} Gram\")\nprint(f\"90% CI  {np.exp(mean_log_price - ci_half_width):.1f} to {np.exp(mean_log_price + ci_half_width):.1f}  covers {ci_coverage:.0%} of next week\")\nprint(f\"90% PI  {np.exp(mean_log_price - pi_half_width):.1f} to {np.exp(mean_log_price + pi_half_width):.1f}  covers {pi_coverage:.0%} of next week\")\n",
-    "debrief": "The CI covers a few percent of next week's sales; it was never meant to. The PI covers close to 90%. The PI here is for \"a random Ice Comet sale\", so it's wide: it mixes every model and backdrop. Pricing *one item* needs the attribute models of Module 3, which narrow it a lot.\n"
+    "debrief": "The CI covers a few percent of next week's sales; it was never meant to. The PI covers close to 90%. The PI here is for \"a random Ice Comet sale\", so it's wide: it mixes every model and backdrop. Pricing *one item* needs the attribute models of Module 3, which narrow it a lot.\n",
+    "walkthrough": [
+     {
+      "lines": 6,
+      "text": "**Split the data by time.** Ice Comet sales with a `log_price` column (lesson 0.4). `day_number` is how many whole days after the first day each sale happened: `.normalize()` rounds the first timestamp down to midnight, subtracting gives a time gap, and `.dt.days` turns each gap into whole days.\n\n`past_sales` is the first 30 days (what you'd know), and `next_week_sales` is days 30 to 36 (what you're trying to predict).\n"
+     },
+     {
+      "lines": 7,
+      "text": "**Two TODOs: the two half-widths.** You have the count, the average log price and the spread of the past sales. `z_90 = 1.645` is how many spreads wide a 90% interval is for a bell curve.\n\n- **CI** (where's the *typical* price?): z × spread ÷ √n. It shrinks as sales pile up.\n- **PI** (where will *one new sale* land?): z × spread × √(1 + 1/n). The \"1 +\" is the new sale's own wobble, which never goes away.\n\n`np.sqrt` is the square root.\n",
+      "hint": "```python\nci_half_width = z_90 * sd_log_price / np.sqrt(n_sales)\npi_half_width = z_90 * sd_log_price * np.sqrt(1 + 1 / n_sales)\n```\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Two TODOs: how often each interval catches next week's sales.** A sale is inside if its distance from the average is less than the half-width. Distance is `(next_week_sales.log_price - mean_log_price).abs()` (`.abs()` drops the minus sign). Compare with the half-width to get True/False per sale, then `.mean()` gives the share (lesson 0.3's trick).\n",
+      "hint": "```python\nci_coverage = ((next_week_sales.log_price - mean_log_price).abs() < ci_half_width).mean()\npi_coverage = ((next_week_sales.log_price - mean_log_price).abs() < pi_half_width).mean()\n```\n"
+     },
+     {
+      "lines": 4,
+      "text": "**Print both intervals in Gram.** `np.exp(...)` turns each end back from log price into Gram, and `:.0%` prints a share as a whole percent. Which interval actually covers about 90% of next week's sales? The CI is far narrower and catches only a small share. It was never meant to say where single sales land.\n"
+     }
+    ]
    }
   },
   "m2-lognormal-mle": {
@@ -1393,7 +1413,31 @@
     "starter": "log_prices = np.log(sales.loc[sales.collection == \"Tiny Rocket\", \"price_gram\"].to_numpy()[:20])\nn_sales = len(log_prices)\n\ndef log_likelihood(mean_guess, sd_guess):\n    # TODO: normal log-likelihood of log_prices (you can drop constants)\n    return None\n\nmean_guesses = np.linspace(log_prices.mean() - 0.5, log_prices.mean() + 0.5, 401)\nsd_guesses = np.linspace(0.1, 1.2, 441)\nlikelihood_grid = np.array([[log_likelihood(mean_guess, sd_guess) for sd_guess in sd_guesses] for mean_guess in mean_guesses]) if log_likelihood(1, 1) is not None else None\n\nbest_mean = best_sd = None\nif likelihood_grid is not None:\n    best_row, best_col = np.unravel_index(np.argmax(likelihood_grid), likelihood_grid.shape)\n    best_mean, best_sd = mean_guesses[best_row], sd_guesses[best_col]\n    print(\"grid MLE:\", round(best_mean, 4), round(best_sd, 4))\n    print(\"formula: \", round(log_prices.mean(), 4), round(log_prices.std(ddof=0), 4), \"(ddof=1:\", round(log_prices.std(ddof=1), 4), \")\")\n\npi_low = pi_high = None   # TODO: 90% log-normal PI for the next sale, in Gram\nprint(\"90% PI:\", pi_low, pi_high)\n",
     "check": "check(best_mean is not None and abs(best_mean - log_prices.mean()) < 0.003, \"grid mu matches the sample mean of logs\")\ncheck(best_sd is not None and abs(best_sd - log_prices.std(ddof=0)) < 0.003, \"grid sigma matches the ddof=0 sd\")\n_h = 1.645 * log_prices.std(ddof=0) * np.sqrt(1 + 1 / n_sales)\ncheck(pi_low is not None and abs(np.log(pi_low) - (log_prices.mean() - _h)) < 0.02 and abs(np.log(pi_high) - (log_prices.mean() + _h)) < 0.02, \"PI = exp(mu ± 1.645 sigma sqrt(1 + 1/n))\")\n",
     "solution": "log_prices = np.log(sales.loc[sales.collection == \"Tiny Rocket\", \"price_gram\"].to_numpy()[:20])\nn_sales = len(log_prices)\ndef log_likelihood(mean_guess, sd_guess):\n    return -n_sales * np.log(sd_guess) - ((log_prices - mean_guess) ** 2).sum() / (2 * sd_guess ** 2)\nmean_guesses = np.linspace(log_prices.mean() - 0.5, log_prices.mean() + 0.5, 401)\nsd_guesses = np.linspace(0.1, 1.2, 441)\nlikelihood_grid = np.array([[log_likelihood(mean_guess, sd_guess) for sd_guess in sd_guesses] for mean_guess in mean_guesses])\nbest_row, best_col = np.unravel_index(np.argmax(likelihood_grid), likelihood_grid.shape)\nbest_mean, best_sd = mean_guesses[best_row], sd_guesses[best_col]\nprint(\"grid MLE:\", round(best_mean, 4), round(best_sd, 4))\nprint(\"formula: \", round(log_prices.mean(), 4), round(log_prices.std(ddof=0), 4), \"(ddof=1:\", round(log_prices.std(ddof=1), 4), \")\")\nhalf_width = 1.645 * best_sd * np.sqrt(1 + 1 / n_sales)\npi_low, pi_high = np.exp(best_mean - half_width), np.exp(best_mean + half_width)\nprint(\"90% PI:\", round(pi_low, 1), round(pi_high, 1))\nplt.contour(sd_guesses, mean_guesses, likelihood_grid, levels=30)\nplt.xlabel(\"sigma\")\nplt.ylabel(\"mu\")\nplt.plot(best_sd, best_mean, \"r*\", ms=12)\nplt.title(\"log-likelihood\")\nplt.show()\n",
-    "debrief": "The grid lands on the closed form with `ddof=0`: the MLE divides by $n$. The contour plot shows the likelihood is a hill; Module 4 will turn this same hill into a posterior by multiplying by a prior.\n"
+    "debrief": "The grid lands on the closed form with `ddof=0`: the MLE divides by $n$. The contour plot shows the likelihood is a hill; Module 4 will turn this same hill into a posterior by multiplying by a prior.\n",
+    "walkthrough": [
+     {
+      "lines": 3,
+      "text": "**The data.** The first 20 Tiny Rocket sales, as log prices. `.to_numpy()[:20]` makes a plain array and keeps positions 0 to 19.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**TODO: the log-likelihood.** It scores a guess (a center `mean_guess` and a spread `sd_guess`) by how well it explains the 20 sales: higher is better. For a bell curve, dropping parts that don't depend on the guess, it's\n\n−n × log(σ) − (sum of squared distances from the center) ÷ (2σ²)\n\nThe first part punishes a spread that's too wide; the second punishes a center far from the sales or a spread too narrow to reach them. `**` is \"to the power of\", so `x ** 2` is x squared.\n",
+      "hint": "```python\ndef log_likelihood(mean_guess, sd_guess):\n    return -n_sales * np.log(sd_guess) - ((log_prices - mean_guess) ** 2).sum() / (2 * sd_guess ** 2)\n```\n"
+     },
+     {
+      "lines": 4,
+      "text": "**Score a whole grid of guesses.** 401 centers around the sales' average and 441 spreads from 0.1 to 1.2. The long line is a list comprehension *inside* a list comprehension: for each center, a row of scores for every spread. `np.array(...)` turns that into a grid with 401 rows and 441 columns.\n\nThe `if ... else None` at the end skips all this until your TODO returns a number.\n"
+     },
+     {
+      "lines": 7,
+      "text": "**Find the best guess.** `np.argmax` finds the position of the highest score, but counts through the grid as if it were one long list. `np.unravel_index` converts that into (row, column), and those pick the best center and spread. `best_mean = best_sd = None` sets both names to None first, in one line.\n\nThe last line compares with the textbook formulas: the plain average of the log prices, and their standard deviation. `ddof=0` divides by n and `ddof=1` by n − 1; the maximum-likelihood answer matches `ddof=0`.\n"
+     },
+     {
+      "lines": 2,
+      "text": "**TODO: a 90% interval for the next sale, in Gram.** Use the prediction-interval formula from skill 2.1 with your best center and spread: half-width = 1.645 × σ × √(1 + 1/n). Then turn both ends back into Gram with `np.exp`.\n",
+      "hint": "```python\nhalf_width = 1.645 * best_sd * np.sqrt(1 + 1 / n_sales)\npi_low, pi_high = np.exp(best_mean - half_width), np.exp(best_mean + half_width)\n```\n"
+     }
+    ]
    }
   },
   "m2-order-statistics": {
@@ -1466,7 +1510,23 @@
     "starter": "random_generator = np.random.default_rng(2)\nn_past, n_simulations = 19, 50_000\nsimulated_prices = np.exp(random_generator.normal(3, 0.5, size=(n_simulations, n_past + 1)))   # n_past past prices + 1 next price, per row\npast_sorted, next_price = np.sort(simulated_prices[:, :n_past], axis=1), simulated_prices[:, n_past]\n\nsimulated_chance = {}\nfor rank_k in [1, 5, 10]:\n    simulated_chance[rank_k] = None   # TODO: share of rows where next_price <= past_sorted[:, rank_k - 1]\n    print(rank_k, simulated_chance[rank_k], \"formula:\", rank_k / (n_past + 1))\n\n# A real interval: the 39 most recent Tiny Rocket sales, k = 2\ntiny_rocket_sorted = np.sort(sales.loc[sales.collection == \"Tiny Rocket\", \"price_gram\"].to_numpy()[-39:])\ninterval_low = interval_high = None           # TODO: 2nd smallest and 2nd largest\nprint(\"90% PI for the next Tiny Rocket sale:\", interval_low, interval_high)\n",
     "check": "check(all(simulated_chance[rank_k] is not None for rank_k in [1, 5, 10]), \"all three probabilities simulated\")\ncheck(all(simulated_chance[rank_k] is not None and abs(simulated_chance[rank_k] - rank_k / 20) < 0.01 for rank_k in [1, 5, 10]), \"simulation matches k/(n+1)\")\ncheck(interval_low == tiny_rocket_sorted[1] and interval_high == tiny_rocket_sorted[-2], \"interval uses the 2nd smallest and 2nd largest\")\n",
     "solution": "random_generator = np.random.default_rng(2)\nn_past, n_simulations = 19, 50_000\nsimulated_prices = np.exp(random_generator.normal(3, 0.5, size=(n_simulations, n_past + 1)))\npast_sorted, next_price = np.sort(simulated_prices[:, :n_past], axis=1), simulated_prices[:, n_past]\nsimulated_chance = {}\nfor rank_k in [1, 5, 10]:\n    simulated_chance[rank_k] = (next_price <= past_sorted[:, rank_k - 1]).mean()\n    print(rank_k, round(simulated_chance[rank_k], 4), \"formula:\", rank_k / (n_past + 1))\ntiny_rocket_sorted = np.sort(sales.loc[sales.collection == \"Tiny Rocket\", \"price_gram\"].to_numpy()[-39:])\ninterval_low, interval_high = tiny_rocket_sorted[1], tiny_rocket_sorted[-2]\nprint(\"90% PI for the next Tiny Rocket sale:\", interval_low, interval_high)\n",
-    "debrief": "The simulation matches $k/(n+1)$ to two decimals, and the distribution you simulated from never entered the formula: try changing `random_generator.normal(3, 0.5, ...)` to anything else and it still holds. That's the point.\n"
+    "debrief": "The simulation matches $k/(n+1)$ to two decimals, and the distribution you simulated from never entered the formula: try changing `random_generator.normal(3, 0.5, ...)` to anything else and it still holds. That's the point.\n",
+    "walkthrough": [
+     {
+      "lines": 5,
+      "text": "**50,000 fake histories.** Each row of `simulated_prices` is one possible history: 19 past prices plus 1 next price, made with lesson 0.3's `np.exp(normal noise)`. `size=(50_000, 20)` makes a grid.\n\n`simulated_prices[:, :n_past]` means \"every row, the first 19 columns\": the past prices. `np.sort(..., axis=1)` sorts each row from cheapest to dearest. `simulated_prices[:, n_past]` is \"every row, column 19\": the next price.\n"
+     },
+     {
+      "lines": 5,
+      "text": "**TODO, inside a loop: check the rank rule.** The claim: the chance the next sale lands at or below the k-th cheapest of 19 past sales is k ÷ 20, whatever the prices look like.\n\n`past_sorted[:, rank_k - 1]` is every row's k-th cheapest price (minus 1, because positions start at 0). Compare `next_price <=` that, take the share of Trues. The line is indented because it's inside the loop.\n",
+      "hint": "```python\n    simulated_chance[rank_k] = (next_price <= past_sorted[:, rank_k - 1]).mean()\n```\n"
+     },
+     {
+      "lines": 4,
+      "text": "**TODO: a real interval from 39 sales.** `[-39:]` keeps the last 39 sales. With 39 past sales there are 40 gaps for the next sale to fall in, so \"between the 2nd smallest and the 2nd largest\" leaves 2 gaps out on each side: 36 of 40 = 90%.\n\nIn the sorted array, the 2nd smallest is position 1 and the 2nd largest is position −2 (counting back from the end).\n",
+      "hint": "```python\ninterval_low, interval_high = tiny_rocket_sorted[1], tiny_rocket_sorted[-2]\n```\n"
+     }
+    ]
    }
   },
   "m2-bootstrap": {
@@ -1518,7 +1578,26 @@
     "starter": "prices = sales.loc[sales.collection == \"Tiny Rocket\", \"price_gram\"].to_numpy()\nfirst_15_sales, later_sales = prices[:15], prices[15:]\nrandom_generator = np.random.default_rng(3)\n\nboot_medians = None   # TODO: 5000 medians of resamples (with replacement) of `first_15_sales`\nboot_low = boot_high = None   # TODO: 5th and 95th percentiles of boot_medians\n\nsorted_first = np.sort(first_15_sales)\nrank_low, rank_high = sorted_first[0], sorted_first[-1]   # [min, max] of 15: coverage 14/16 = 87.5%\n\nif boot_low is not None:\n    share_inside_boot = ((later_sales >= boot_low) & (later_sales <= boot_high)).mean()\n    share_inside_rank = ((later_sales >= rank_low) & (later_sales <= rank_high)).mean()\n    print(f\"bootstrap CI for the median: {boot_low:.1f} to {boot_high:.1f}, holds {share_inside_boot:.0%} of later sales\")\n    print(f\"rank interval [min, max]:    {rank_low:.1f} to {rank_high:.1f}, holds {share_inside_rank:.0%} of later sales\")\n    print(\"smallest bootstrap median:\", boot_medians.min(), \" smallest sale:\", first_15_sales.min())\n",
     "check": "check(boot_medians is not None and len(boot_medians) == 5000, \"5000 bootstrap medians\")\ncheck(boot_medians is not None and boot_medians.min() >= first_15_sales.min(), \"no bootstrap median is below the smallest sale\")\ncheck(boot_low is not None and abs(boot_low - np.percentile(boot_medians, 5)) < 1e-9, \"interval uses the 5th and 95th percentiles\")\ncheck(boot_low is not None and ((later_sales >= boot_low) & (later_sales <= boot_high)).mean() < 0.6, \"the bootstrap CI holds far fewer than 90% of later sales\")\n",
     "solution": "prices = sales.loc[sales.collection == \"Tiny Rocket\", \"price_gram\"].to_numpy()\nfirst_15_sales, later_sales = prices[:15], prices[15:]\nrandom_generator = np.random.default_rng(3)\nboot_medians = np.median(random_generator.choice(first_15_sales, size=(5000, 15), replace=True), axis=1)\nboot_low, boot_high = np.percentile(boot_medians, [5, 95])\nsorted_first = np.sort(first_15_sales)\nrank_low, rank_high = sorted_first[0], sorted_first[-1]\nshare_inside_boot = ((later_sales >= boot_low) & (later_sales <= boot_high)).mean()\nshare_inside_rank = ((later_sales >= rank_low) & (later_sales <= rank_high)).mean()\nprint(f\"bootstrap CI for the median: {boot_low:.1f} to {boot_high:.1f}, holds {share_inside_boot:.0%} of later sales\")\nprint(f\"rank interval [min, max]:    {rank_low:.1f} to {rank_high:.1f}, holds {share_inside_rank:.0%} of later sales\")\nprint(\"smallest bootstrap median:\", boot_medians.min(), \" smallest sale:\", first_15_sales.min())\nplt.hist(boot_medians, bins=40)\nplt.title(\"bootstrap medians of 15 sales\")\nplt.show()\n",
-    "debrief": "The bootstrap interval is a fine CI for the median and a terrible PI: it holds a minority of later sales. The rank interval was built for the job. If the rank interval also misses its 87.5% here, look at *when* the later sales happened: the market moved, which breaks exchangeability. That's next.\n"
+    "debrief": "The bootstrap interval is a fine CI for the median and a terrible PI: it holds a minority of later sales. The rank interval was built for the job. If the rank interval also misses its 87.5% here, look at *when* the later sales happened: the market moved, which breaks exchangeability. That's next.\n",
+    "walkthrough": [
+     {
+      "lines": 4,
+      "text": "**The data.** All Tiny Rocket prices as an array. One line names two pieces (lesson 0.6): the first 15 sales (what you know) and everything after (what you'll check against).\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Two TODOs: bootstrap the median.**\n\n1. `random_generator.choice(first_15_sales, size=(5000, 15), replace=True)` makes 5,000 rows, each a resample: 15 prices picked from your 15, repeats allowed.\n2. `np.median(..., axis=1)` takes each row's median, giving 5,000 medians.\n3. `np.percentile(boot_medians, [5, 95])` gives the values 5% and 95% of them fall below. Unpack them into two names.\n",
+      "hint": "```python\nboot_medians = np.median(random_generator.choice(first_15_sales, size=(5000, 15), replace=True), axis=1)\nboot_low, boot_high = np.percentile(boot_medians, [5, 95])\n```\n"
+     },
+     {
+      "lines": 3,
+      "text": "**The rank interval** from skill 2.3: the cheapest and dearest of the 15 sales. A 16th sale has 16 gaps to fall in and 14 are inside, so it should catch 87.5% of new sales.\n"
+     },
+     {
+      "lines": 6,
+      "text": "**Which interval holds later sales?** The bootstrap interval is about the *median*, so it's narrow and catches few single sales. The rank interval is about *one new sale*, so it's wider. `(a >= low) & (a <= high)` is \"between low and high\".\n\nThe last line shows a bootstrap quirk: a resampled median can only be built from your own 15 prices, so it can never go below your cheapest sale.\n"
+     }
+    ]
    }
   },
   "m2-conformal": {
@@ -1576,7 +1655,22 @@
     "starter": "collection_sales = sales[sales.collection == \"Lantern Cat\"].copy()\ncollection_sales[\"log_price\"] = np.log(collection_sales.price_gram)\ncollection_sales[\"day\"] = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days\ntrain_sales = collection_sales[collection_sales.day < 30]\ncalibration_sales = collection_sales[(collection_sales.day >= 30) & (collection_sales.day < 45)]\ntest_sales = collection_sales[collection_sales.day >= 45]\n\npredicted_log_price = train_sales.log_price.median()              # the \"model\"\ncalibration_errors = np.sort((calibration_sales.log_price - predicted_log_price).abs().to_numpy())\nn_calibration = len(calibration_errors)\nrank_k = None        # TODO: ceil((n_calibration + 1) * 0.9)\ninterval_half_width = None        # TODO: the rank_k-th smallest error (careful: Python indexes from 0)\n\nif interval_half_width is not None:\n    test_coverage = ((test_sales.log_price - predicted_log_price).abs() <= interval_half_width).mean()\n    print(f\"interval: {np.exp(predicted_log_price - interval_half_width):.1f} to {np.exp(predicted_log_price + interval_half_width):.1f} Gram\")\n    print(f\"test coverage: {test_coverage:.1%}\")\n    # Coverage day by day, to see drift\n    daily_coverage = test_sales.assign(inside=(test_sales.log_price - predicted_log_price).abs() <= interval_half_width).groupby(\"day\").inside.mean()\n    daily_coverage.plot(marker=\"o\")\n    plt.axhline(0.9, color=\"k\", ls=\"--\")\n    plt.title(\"daily coverage\")\n    plt.show()\n",
     "check": "_k = int(np.ceil((n_calibration + 1) * 0.9))\ncheck(rank_k == _k, \"k = ceil((n + 1) * 0.9)\")\ncheck(interval_half_width is not None and interval_half_width == calibration_errors[_k - 1], \"q is the rank_k-th smallest error\")\ncheck(interval_half_width is not None and 0.6 < ((test_sales.log_price - predicted_log_price).abs() <= interval_half_width).mean() < 1.0, \"test coverage computed\")\n",
     "solution": "collection_sales = sales[sales.collection == \"Lantern Cat\"].copy()\ncollection_sales[\"log_price\"] = np.log(collection_sales.price_gram)\ncollection_sales[\"day\"] = (collection_sales.ts - collection_sales.ts.min().normalize()).dt.days\ntrain_sales = collection_sales[collection_sales.day < 30]\ncalibration_sales = collection_sales[(collection_sales.day >= 30) & (collection_sales.day < 45)]\ntest_sales = collection_sales[collection_sales.day >= 45]\npredicted_log_price = train_sales.log_price.median()\ncalibration_errors = np.sort((calibration_sales.log_price - predicted_log_price).abs().to_numpy())\nn_calibration = len(calibration_errors)\nrank_k = int(np.ceil((n_calibration + 1) * 0.9))\ninterval_half_width = calibration_errors[rank_k - 1]\ntest_coverage = ((test_sales.log_price - predicted_log_price).abs() <= interval_half_width).mean()\nprint(f\"interval: {np.exp(predicted_log_price - interval_half_width):.1f} to {np.exp(predicted_log_price + interval_half_width):.1f} Gram\")\nprint(f\"test coverage: {test_coverage:.1%}\")\ndaily_coverage = test_sales.assign(inside=(test_sales.log_price - predicted_log_price).abs() <= interval_half_width).groupby(\"day\").inside.mean()\ndaily_coverage.plot(marker=\"o\")\nplt.axhline(0.9, color=\"k\", ls=\"--\")\nplt.title(\"daily coverage\")\nplt.show()\nprint(\"median log-price shift, test vs train:\", round(test_sales.log_price.median() - predicted_log_price, 3))\n",
-    "debrief": "Test coverage comes in under 90%, and the daily plot shows it sliding. The last line says why: the collection's price level moved between training and test. Conformal did its job; the *market* broke exchangeability. Try `predicted_log_price = calibration_sales.log_price.median()` (a more recent center) and see how much coverage recovers. That reuses the calibration data, so treat it as a diagnostic, not a valid interval. Then do the milestone: three intervals per collection on your data, written down today, graded next week.\n"
+    "debrief": "Test coverage comes in under 90%, and the daily plot shows it sliding. The last line says why: the collection's price level moved between training and test. Conformal did its job; the *market* broke exchangeability. Try `predicted_log_price = calibration_sales.log_price.median()` (a more recent center) and see how much coverage recovers. That reuses the calibration data, so treat it as a diagnostic, not a valid interval. Then do the milestone: three intervals per collection on your data, written down today, graded next week.\n",
+    "walkthrough": [
+     {
+      "lines": 7,
+      "text": "**Three time slices.** Lantern Cat sales with log price and a `day` number (counted as in skill 2.1). Days 0–29 train the \"model\", days 30–44 calibrate the interval, days 45 on grade it. Each slice is lesson 0.4's filter.\n"
+     },
+     {
+      "lines": 6,
+      "text": "**Two TODOs: the conformal interval.** The \"model\" is just the training median. `calibration_errors` is how far each calibration sale landed from it, sorted from smallest to largest.\n\n1. `rank_k` is which error to use: round (n + 1) × 0.9 *up* with `np.ceil`, then make it a whole number with `int(...)`.\n2. The half-width is the `rank_k`-th smallest error. Positions start at 0, so that's position `rank_k - 1`.\n",
+      "hint": "```python\nrank_k = int(np.ceil((n_calibration + 1) * 0.9))\ninterval_half_width = calibration_errors[rank_k - 1]\n```\n"
+     },
+     {
+      "lines": 10,
+      "text": "**Grade it on days 45 on.** Coverage is the share of test sales within the half-width of the prediction. Then day by day: `.assign(inside=...)` adds a True/False column without changing `test_sales`, `.groupby(\"day\").inside.mean()` gives each day's share, and pandas' `.plot` draws it, with the dashed line at the 90% target.\n\nIf coverage falls short and drifts down across the days, prices moved after the model was fitted. Conformal's 90% promise assumes the future looks like the calibration days.\n"
+     }
+    ]
    }
   },
   "m3-log-linear": {
