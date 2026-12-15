@@ -1,0 +1,46 @@
+id: bayes-stream
+title: A belief that updates sale by sale
+skill: m4-bayes-updating
+question: >-
+  You start with a guess about a new gift's price and update as sales arrive. How long does a wrong prior keep you wrong?
+predict: >-
+  Your prior says 30 Gram, worth 5 pseudo-sales. The true price is 20. After 10 sales, where is your estimate?
+code: |
+  prior_guess = param("prior guess (Gram)", 30.0, 5.0, 60.0, 1.0)
+  k = param("prior strength (pseudo-sales)", 5, 0, 50)
+  true_price = param("true price (Gram)", 20.0, 5.0, 60.0, 1.0)
+  sigma = 0.25        # sale noise in log space, assumed known
+  N = 40
+
+  rng = np.random.default_rng(7)
+  y = np.log(true_price) + rng.normal(0, sigma, N)          # sales, in log
+
+  m0 = np.log(prior_guess)
+  n = np.arange(1, N + 1)
+  csum = np.cumsum(y)
+  post_mean = (k * m0 + csum) / (k + n)                      # prior counts as k sales
+  post_sd = sigma / np.sqrt(k + n)
+  raw = csum / n
+
+  print(f"after 10 sales: posterior {np.exp(post_mean[9]):.1f}, raw average {np.exp(raw[9]):.1f}, truth {true_price:.0f}")
+  print(f"after 40 sales: posterior {np.exp(post_mean[-1]):.1f}, raw average {np.exp(raw[-1]):.1f}")
+
+  plt.fill_between(n, np.exp(post_mean - 1.645 * post_sd), np.exp(post_mean + 1.645 * post_sd), alpha=0.25, label="90% band")
+  plt.plot(n, np.exp(post_mean), label="posterior median")
+  plt.plot(n, np.exp(raw), ".", label="raw average of sales")
+  plt.axhline(true_price, color="k", ls="--", label="truth")
+  plt.xlabel("sales seen")
+  plt.ylabel("Gram")
+  plt.legend()
+  plt.show()
+try:
+  - >-
+    Set the prior strength to 0. The posterior is just the raw average, jumpy at first.
+  - >-
+    Strength 50 with a wrong guess: you stay wrong for a long time and the band says you're confident. Overconfident priors are the main risk.
+  - >-
+    Set the guess equal to the truth. Now the prior helps: the posterior beats the raw average for the first sales.
+  - >-
+    Where does a good prior come from for a new gift? (Answer: the collection's other models, which is partial pooling again.)
+notice: |
+  With a normal prior and normal noise, Bayes is just a weighted average: the prior counts as k sales. A prior worth a few sales smooths the first noisy observations and then gets out of the way. A prior worth 50 sales takes about 50 sales to overrule. Pick k from how much you'd really trust the guess, not from how sure you feel.

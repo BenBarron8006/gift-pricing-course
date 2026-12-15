@@ -1,0 +1,73 @@
+id: pricer-bench
+title: "Build a pricer and race it against baselines"
+skill: m8-walk-forward
+question: >-
+  Write your own pricing algorithm and test it walk-forward on a market where you know the true price. Does it beat simple baselines, and are its intervals honest?
+predict: >-
+  Will a model that knows about gift models (premiums) beat a 7-day rolling median? By how much, and in which market conditions?
+code: |
+  # The market. Each slider changes the world your pricer has to survive.
+  vol = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
+  per_day = param("sales per day", 15, 1, 80)
+  shock = param("hype shock on day 40", 0.0, -0.6, 0.6, 0.05)
+  tails = choose("noise", "heavy tails", ["normal", "heavy tails"])
+  seed = param("seed (a different market)", 1, 1, 20)
+
+  mk = simulate_market(days=70, sales_per_day=per_day, vol=vol, shock_day=40, shock=shock,
+                       noise=0.25, tails=4 if tails == "heavy tails" else 0,
+                       n_models=12, model_sd=0.35, seed=seed)
+
+  # ---- baselines ----
+  def last_price(history, today):
+      p = history.price.iloc[-1]
+      return p, p / 1.6, p * 1.6
+
+  def rolling_median(history, today, days=7):
+      recent = history[history.day > history.day.max() - days]
+      y = np.log(recent.price)
+      c = y.median()
+      q = np.quantile(np.abs(y - c), 0.9)
+      return np.exp(c), np.exp(c - q), np.exp(c + q)
+
+  # ---- YOUR pricer: edit this ----
+  def my_pricer(history, today):
+      """Recent market level + each model's premium (shrunk), interval from recent errors."""
+      y = np.log(history.price)
+      day_level = y.groupby(history.day).transform("median")
+      resid = y - day_level                                # how far each sale was from its day
+      g = resid.groupby(history.model)
+      premium = g.sum() / (g.count() + 5)                  # shrink thin models toward 0
+      recent = history.day > history.day.max() - 7
+      level = (y - premium.reindex(history.model).to_numpy())[recent].median()
+      point = level + premium.reindex(today.model).fillna(0).to_numpy()
+      fitted = level + premium.reindex(history.model[recent]).to_numpy()
+      q = np.quantile(np.abs(y[recent] - fitted), 0.9)
+      return np.exp(point), np.exp(point - q), np.exp(point + q)
+
+  pricers = {"last price": last_price, "rolling median": rolling_median, "my pricer": my_pricer}
+  print(scoreboard(pricers, mk, start_day=10).to_string())
+  print("\ntrue_mae: error against the true price (the one that matters). coverage: aim for 0.90.")
+
+  preds = walk_forward(my_pricer, mk, start_day=10)
+  daily = preds.assign(err=np.log(preds.point / preds.true_price)).groupby("day").err.mean()
+  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+  ax[0].plot(mk.groupby("day").true_price.median(), "k", label="true market (median model)")
+  ax[0].plot(mk.groupby("day").price.median(), ".", alpha=0.5, label="daily median sale")
+  ax[0].set_ylabel("Gram"); ax[0].legend(); ax[0].set_title("the market")
+  ax[1].plot(daily, label="my pricer: avg log error vs truth")
+  ax[1].axhline(0, color="k", lw=1); ax[1].axvline(40, color="gray", lw=1)
+  ax[1].legend(); ax[1].set_title("bias by day")
+  plt.show()
+try:
+  - >-
+    With the defaults, compare `true_mae` across the three. Then set the shock to +0.5 and see who recovers fastest after day 40 (right panel).
+  - >-
+    Drop sales per day to 2. Which pricer suffers most? Try changing the shrinkage `+ 5` in my_pricer to `+ 1` and `+ 20`.
+  - >-
+    Coverage below 0.90 means your intervals are overconfident. Fix my_pricer's interval (hint: errors on *new* sales are larger than in-sample residuals).
+  - >-
+    Write a fourth pricer from scratch (exponentially weighted level? a Bayesian update?) and add it to `pricers`.
+  - >-
+    Change the seed a few times. A pricer that wins on one market and loses on another hasn't won.
+notice: |
+  This is the loop you'll use for real: write a pricer, test it walk-forward (each day sees only the past), and judge it on point error *and* interval coverage. In a simulation you also get `true_mae`, which separates "learned the price" from "matched the noise". A pricer that only wins in one market setting is fitted to that setting; the sliders are there to find where yours breaks.

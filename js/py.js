@@ -29,7 +29,7 @@ function ensureWorker() {
     else if (m.type === "done" || m.type === "fatal") {
       handlers.delete(m.id);
       status("");
-      h.resolve({ error: m.error, checks: m.checks || [] });
+      h.resolve({ error: m.error, checks: m.checks || [], specs: m.specs || [] });
     }
   };
   worker.postMessage({ type: "init" });
@@ -64,13 +64,13 @@ async function ensureData() {
 
 export function invalidateData() { dataLoaded = null; dataPromise = null; }
 
-export async function run(code, { check = null, persistent = false, onText, onImage } = {}) {
+export async function run(code, { check = null, persistent = false, params = null, onText, onImage } = {}) {
   ensureWorker();
   await ensureData();
   const id = ++seq;
   return new Promise((resolve) => {
     handlers.set(id, { resolve, onText, onImage });
-    worker.postMessage({ type: "run", id, code, check, persistent });
+    worker.postMessage({ type: "run", id, code, check, persistent, params });
   });
 }
 

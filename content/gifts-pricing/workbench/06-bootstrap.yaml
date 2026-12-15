@@ -1,0 +1,47 @@
+id: bootstrap
+title: When does the bootstrap tell the truth?
+skill: m2-bootstrap
+question: >-
+  The bootstrap reuses your one sample to guess how much an estimate would vary across samples. When does that guess match reality?
+predict: >-
+  For the median of 15 sales, will the bootstrap's spread be close to the real spread? What about the max?
+code: |
+  n = param("sales in the sample", 15, 3, 200)
+  stat = choose("statistic", "median", ["median", "mean", "90th percentile", "max"])
+  B = 2000
+
+  f = {"median": lambda x: np.median(x, axis=-1),
+       "mean": lambda x: np.mean(x, axis=-1),
+       "90th percentile": lambda x: np.quantile(x, 0.9, axis=-1),
+       "max": lambda x: np.max(x, axis=-1)}[stat]
+
+  def draw(rng, size):  # the market: heavy-tailed sales around 20 Gram
+      return 20 * np.exp(rng.standard_t(4, size) * 0.18)
+
+  rng = np.random.default_rng(0)
+  x = draw(rng, n)                       # the ONE sample you actually have
+
+  # Bootstrap: resample your sample with replacement, recompute the statistic.
+  boot = f(rng.choice(x, size=(B, n)))
+  # Reality (only possible in a simulation): fresh samples from the market.
+  real = f(draw(rng, (B, n)))
+
+  print(f"{stat} of your sample: {f(x):.2f}")
+  print(f"bootstrap spread (sd): {boot.std():.2f}")
+  print(f"real spread (sd):      {real.std():.2f}")
+  print(f"distinct bootstrap values: {len(np.unique(boot))} of {B}")
+
+  plt.hist(boot - f(x), bins=50, alpha=0.5, density=True, label="bootstrap: estimate − your value")
+  plt.hist(real - np.median(real), bins=50, alpha=0.5, density=True, label="reality: estimate − typical value")
+  plt.title(f"{stat}, n = {n}")
+  plt.legend()
+  plt.show()
+try:
+  - >-
+    Median at n = 5, then n = 50. At 5 the bootstrap histogram is lumpy (only a few distinct values) but the spread is roughly right.
+  - >-
+    Switch to max. The bootstrap can never produce a value above your sample's max, so it badly understates the spread, at any n.
+  - >-
+    Change the seed in `default_rng(0)` a few times at n = 15. The bootstrap answer moves with your sample; reality doesn't. That's its main limit with thin data.
+notice: |
+  The bootstrap treats your sample as a stand-in for the market. That works for smooth statistics (mean, median, middle quantiles) once n isn't tiny. It fails for statistics driven by the extremes (max, the 99th percentile, the floor), because your sample has no values beyond its own edges. For thin gifts, it also inherits whatever luck your few sales had.

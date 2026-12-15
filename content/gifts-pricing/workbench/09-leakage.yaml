@@ -1,0 +1,61 @@
+id: leakage
+title: How random cross-validation flatters a method in a moving market
+skill: m3-time-split-cv
+question: >-
+  You score a pricing method with random cross-validation, then walk forward through time the way you'd really use it. Do they agree?
+predict: >-
+  With the market moving 6% a day and sales noise of 10%, how much smaller will random CV say the error is, compared with the real next-day error?
+code: |
+  vol = param("market volatility per day", 0.06, 0.0, 0.15, 0.01)
+  noise = param("sale noise (log sd)", 0.10, 0.02, 0.40, 0.02)
+  k = param("neighbours used (k)", 15, 1, 200)
+
+  mk = simulate_market(days=60, sales_per_day=20, vol=vol, noise=noise, n_models=1, model_sd=0, seed=5)
+  t = (mk.ts - mk.ts.min()).dt.total_seconds().to_numpy() / 86400   # time in days
+  y = np.log(mk.price.to_numpy())
+
+  def knn_predict(t_train, y_train, t_new, k):
+      """The method under test: median of the k sales closest in time."""
+      d = np.abs(t_new[:, None] - t_train[None, :])
+      idx = np.argsort(d, axis=1)[:, :k]
+      return np.median(y_train[idx], axis=1)
+
+  fold = np.random.default_rng(0).integers(0, 5, len(y))
+
+  def random_cv(k):
+      """Random 5-fold CV: each test sale has neighbours on both sides of it in time."""
+      return np.mean([np.mean(np.abs(knn_predict(t[fold != f], y[fold != f], t[fold == f], k) - y[fold == f]))
+                      for f in range(5)])
+
+  def walk_forward_error(k):
+      """What you'd really get: each day, predict from earlier sales only."""
+      errs = [np.abs(knn_predict(t[t < d], y[t < d], t[(t >= d) & (t < d + 1)], k) - y[(t >= d) & (t < d + 1)])
+              for d in range(30, 60)]
+      return np.mean(np.concatenate(errs))
+
+  cv, real = random_cv(k), walk_forward_error(k)
+  print(f"k = {k}: random CV says {cv:.3f}, walk-forward gives {real:.3f} "
+        f"(CV understates the error by {1 - cv / real:.0%})")
+
+  ks = [1, 3, 5, 10, 20, 50, 100, 200]
+  cvs, reals = [random_cv(j) for j in ks], [walk_forward_error(j) for j in ks]
+  print(f"best k by random CV: {ks[int(np.argmin(cvs))]}, best k walking forward: {ks[int(np.argmin(reals))]}")
+  plt.plot(ks, cvs, "o-", label="random 5-fold CV")
+  plt.plot(ks, reals, "o-", label="walk-forward (real)")
+  plt.axvline(k, color="gray", lw=1)
+  plt.xscale("log")
+  plt.xlabel("k")
+  plt.ylabel("mean absolute log error")
+  plt.legend()
+  plt.show()
+try:
+  - >-
+    Set volatility to 0. The curves almost meet (walk-forward is a little worse, because it only has neighbours on one side). Leakage needs a moving market.
+  - >-
+    Raise volatility to 0.15. Random CV still looks calm, because each test sale's neighbours include sales from just after it. Walk-forward error climbs, fastest for large k.
+  - >-
+    Raise the noise to 0.4 at volatility 0.06. The gap shrinks: when sales are very noisy, knowing the future level helps less.
+  - >-
+    Compare the two "best k" lines at volatility 0.15. If random CV picks a different k than walking forward, CV didn't just misreport the error, it picked the wrong settings.
+notice: |
+  Random CV lets the method peek at sales from just after each test sale, information you'll never have when trading. In a market that moves, that makes every method look better than it is, and it flatters methods that average over long stretches of time the most. Split by time, or better, walk forward one day at a time, which is what Module 8 does.

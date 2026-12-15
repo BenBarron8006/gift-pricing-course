@@ -25,9 +25,18 @@ python -m http.server 8000   # then open http://localhost:8000
 
 Python loads Pyodide 314.0.8 from jsDelivr on first run (~30 MB, then cached). To work fully offline, unpack the [Pyodide release](https://github.com/pyodide/pyodide/releases/tag/314.0.8) into `vendor/pyodide/` (git-ignored); the site prefers a local copy when it exists.
 
+## Workbench
+
+A place to build and test algorithms for intuition (`#/lab`). Two parts:
+
+- **Experiments** (`content/gifts-pricing/workbench/*.yaml`): 14 phenomena tied to lessons, such as the √n rule, survivorship in the order book, CI vs PI, bootstrap failure on the max, conformal coverage under drift, ridge shrinkage, CV leakage, partial pooling, Metropolis step size, the best of many zero-edge backtests, and a pricer race. Each has a prediction prompt, editable code, sliders, "try this" prompts and an explanation that opens after the first run.
+- **My algorithms**: your own files, saved in the browser (and in the progress export). "Copy to my algorithms" forks an experiment. The old Sandbox lives on as the "Scratch" file.
+
+Code gets sliders by calling `param(name, default, lo, hi, step)` or `choose(name, default, options)`; moving one reruns the code with a fresh namespace. Helpers live in `py/labkit.py` (plain numpy/pandas, readable): `simulate_market()` (fake collection with known true prices, drift, volatility, shocks, heavy tails), `repeat()` (Monte Carlo), `walk_forward()`, `score()` and `scoreboard()` (test a `pricer(history, today) -> (point, lo, hi)` on unseen days). `tools/test_labs.py` runs every experiment at its defaults, with all sliders at min and at max, and with each dropdown option, and fails if any run crashes or takes over 2 s.
+
 ## AI tutor
 
-Every lesson and the Sandbox have an **Ask the tutor** button. The tutor only sees the current page: lesson text, check questions, lab intro, your prediction, your code, the last output and check results (and the solution, once you've opened it). It picks one of two backends.
+Every lesson and the Workbench have an **Ask the tutor** button. The tutor only sees the current page: lesson text, check questions, lab intro, your prediction, your code, the last output and check results (and the solution, once you've opened it). It picks one of two backends.
 
 **Claude through your subscription (recommended).** Needs [Claude Code](https://code.claude.com) installed and signed in (`claude` on your PATH). In the course folder run:
 
@@ -43,7 +52,7 @@ This serves the site and answers each question with `claude -p` (Sonnet or Haiku
 
 ## Code explanations
 
-Every lab, solution and the Sandbox has an **Explain code** button. It shows the code with each name, keyword and symbol clickable: libraries, functions and methods come from `content/glossary.yaml` (plain-English notes), and your own variables show the lines where they're set. Clicking a line number asks the tutor to explain that line piece by piece.
+Every lab, solution and Workbench page has an **Explain code** button. It shows the code with each name, keyword and symbol clickable: libraries, functions and methods come from `content/glossary.yaml` (plain-English notes), and your own variables show the lines where they're set. Clicking a line number asks the tutor to explain that line piece by piece.
 
 ## Content
 
@@ -57,6 +66,7 @@ content/gifts-pricing/<skill-id>/
   items.yaml     check questions; answer specs + misconceptions with feedback
   generator.js   seeded question variants (optional)
   lab.yaml       predict prompt, starter, check, solution, debrief
+content/gifts-pricing/workbench/NN-<id>.yaml   Workbench experiments
 ```
 
 After editing content:

@@ -11,6 +11,7 @@ const blank = () => ({
   notes: {},           // skillId -> text
   selftests: {},       // moduleId -> [{ at, score, total }]
   dataset: "sample",   // "sample" | "mine"
+  lab: { files: {}, exp: {} }, // Workbench: your algorithms {id: {name, code, values, updated}}, edits to experiments {id: {code, values}}
 });
 
 let state = load();

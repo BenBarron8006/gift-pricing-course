@@ -1,0 +1,73 @@
+id: sqrt-n
+title: How fast does an average settle down?
+skill: m1-spread-and-averages
+question: >-
+  You estimate a gift's price from its last n sales. How much better does the estimate get when n doubles, and does the mean or the median win?
+predict: >-
+  With 4× as many sales, how much smaller is the typical error? And with heavy-tailed noise, which estimator is most accurate?
+code: |
+  # Sliders: move them and the code reruns.
+  n = param("sales in the sample", 20, 2, 400)
+  tails = choose("noise", "heavy tails", ["normal", "heavy tails"])
+
+  true_price = 20.0   # Gram. We know it because we made the data up.
+  noise_sd = 0.25     # log scale: a typical sale is ~25% off the true price
+
+  def one_sample(rng, n):
+      """n fake sales of the same gift."""
+      if tails == "normal":
+          e = rng.normal(0, noise_sd, n)
+      else:  # t distribution, 3 degrees of freedom: mostly calm, a few wild sales
+          e = rng.standard_t(3, n) * noise_sd / np.sqrt(3)
+      return true_price * np.exp(e)
+
+  # ---- the algorithms under test: each turns n prices into one estimate ----
+  def est_mean(x):
+      return x.mean()
+
+  def est_median(x):
+      return np.median(x)
+
+  def est_trimmed(x):  # drop the top and bottom 10%, average the rest
+      k = len(x) // 10
+      return np.sort(x)[k:len(x) - k].mean()
+
+  estimators = {"mean": est_mean, "median": est_median, "trimmed mean": est_trimmed}
+
+  # Run the experiment 2000 times and look at the spread of answers.
+  res = repeat(lambda rng: {name: f(one_sample(rng, n)) for name, f in estimators.items()}, n=2000)
+  err = np.log(res / true_price)   # log error: 0.10 means about 10% too high
+  print(f"n = {n}, {tails} noise")
+  print(pd.DataFrame({"typical error (sd)": err.std(), "bias (avg error)": err.mean()}).round(3))
+
+  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+  for name in estimators:
+      ax[0].hist(err[name], bins=60, range=(-0.5, 0.5), alpha=0.5, label=name)
+  ax[0].set_title(f"error of each estimate, n = {n}")
+  ax[0].legend()
+
+  # The √n rule: how the median's error shrinks with sample size.
+  ns = np.unique(np.geomspace(2, 400, 14).astype(int))
+  sd = [np.log(repeat(lambda rng: est_median(one_sample(rng, k)), n=400, seed=1) / true_price).std() for k in ns]
+  ax[1].loglog(ns, sd, "o-", label="median: measured")
+  ax[1].loglog(ns, sd[0] * np.sqrt(ns[0] / ns), "k--", label="1/√n")
+  ax[1].axvline(n, color="gray", lw=1)
+  ax[1].set_xlabel("sales in the sample")
+  ax[1].set_title("typical error vs n")
+  ax[1].legend()
+  plt.show()
+try:
+  - >-
+    Move n from 25 to 100. The error should halve, not quarter. That's the √n rule.
+  - >-
+    Switch to normal noise. The mean is now the most accurate. Switch back: the median and trimmed mean win.
+  - >-
+    With heavy tails, push n to 400 and watch the mean's error: it doesn't shrink, it grows. These fake prices have such a fat right tail that their true mean is infinite, so averaging more sales never settles. The median doesn't care.
+  - >-
+    Look at the bias column. The mean of prices sits above the true price even with normal noise. Why? (Hint is in the next experiment.)
+  - >-
+    Write your own estimator, for example the median of the 5 most recent sales, and add it to `estimators`.
+notice: |
+  Error shrinks like $1/\sqrt{n}$: 4× the sales buys half the error. For a thin gift with 6 sales a week, a month of data only gets you about 2× better than one week, and the price has moved by then. That trade-off (more data vs staler data) runs through the whole course.
+
+  With heavy tails, a single wild sale drags the mean around; the median ignores it. Real gift sales have heavy tails, which is why the course leans on medians and log prices.

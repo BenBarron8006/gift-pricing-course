@@ -40,7 +40,7 @@
    "goal": "Closed-book self-tests on all five modules; paper trading switched on."
   }
  ],
- "start_here": "# How this site works\n\nEach skill page follows the same loop the course doc uses, built on the project's pedagogy evidence base.\n\n1. **Read the lesson.** Intuition first, then the formula, then a worked example on gift prices.\n2. **Check yourself.** A few questions right away. Wrong answers that come from a known mistake get a specific explanation, not just \"wrong\".\n3. **Lab.** Write a prediction *before* you run anything, then run Python in the browser. Labs run on a **synthetic market** whose true prices are known, so the checks can tell you whether your method actually recovered the truth. That's the sandbox half.\n4. **Notes.** Two or three sentences in your own words.\n5. **Mark done.** The skill's questions join the **Review** queue and come back after 1, 2, 4, 8 and 16 days. Misses come back tomorrow.\n\nThe real-life half is the **milestone** on each module page: the same method on your own logged gift data. Import your logger's CSVs on the **Data** page and every lab and the sandbox switch to your data (checks that need the known truth are skipped on real data, because real data has no answer key).\n\n**Rules from the course doc:**\n\n- Move on at about 80% on the module self-test. Stricter gates mostly add time without adding learning.\n- Predict before you check.\n- Keep one dataset the whole way. By the end it's your backtest data.\n- No real money until the capstone gate.\n\n**The external sources still matter.** Each module page lists what to read or watch (MIT 18.05, ISLP, Statistical Rethinking, the conformal and deflated-Sharpe papers). The lessons here are the gift-market version of those ideas plus the practice; they don't replace working the sources' own examples by hand.\n\n**Python here** is Pyodide (CPython compiled to WebAssembly). The first run downloads about 30 MB and then it's cached. numpy, pandas, matplotlib, scipy, scikit-learn and statsmodels work. PyMC doesn't run in the browser, so Module 4 builds its sampler by hand here; use PyMC in your local repo for the milestone.\n\nEverything you type and import stays in this browser. Use **Data → Export progress** to back up or move to your iPad.\n",
+ "start_here": "# How this site works\n\nEach skill page follows the same loop the course doc uses, built on the project's pedagogy evidence base.\n\n1. **Read the lesson.** Intuition first, then the formula, then a worked example on gift prices.\n2. **Check yourself.** A few questions right away. Wrong answers that come from a known mistake get a specific explanation, not just \"wrong\".\n3. **Lab.** Write a prediction *before* you run anything, then run Python in the browser. Labs run on a **synthetic market** whose true prices are known, so the checks can tell you whether your method actually recovered the truth. That's the sandbox half.\nAlongside the lessons, the **Workbench** has interactive experiments (one per key idea) and room for your own algorithms: code you can edit, sliders that rerun it, and a fake market where you know the true price.\n\n4. **Notes.** Two or three sentences in your own words.\n5. **Mark done.** The skill's questions join the **Review** queue and come back after 1, 2, 4, 8 and 16 days. Misses come back tomorrow.\n\nThe real-life half is the **milestone** on each module page: the same method on your own logged gift data. Import your logger's CSVs on the **Data** page and every lab and the Workbench's `sales`/`listings` switch to your data (checks that need the known truth are skipped on real data, because real data has no answer key).\n\n**Rules from the course doc:**\n\n- Move on at about 80% on the module self-test. Stricter gates mostly add time without adding learning.\n- Predict before you check.\n- Keep one dataset the whole way. By the end it's your backtest data.\n- No real money until the capstone gate.\n\n**The external sources still matter.** Each module page lists what to read or watch (MIT 18.05, ISLP, Statistical Rethinking, the conformal and deflated-Sharpe papers). The lessons here are the gift-market version of those ideas plus the practice; they don't replace working the sources' own examples by hand.\n\n**Python here** is Pyodide (CPython compiled to WebAssembly). The first run downloads about 30 MB and then it's cached. numpy, pandas, matplotlib, scipy, scikit-learn and statsmodels work. PyMC doesn't run in the browser, so Module 4 builds its sampler by hand here; use PyMC in your local repo for the milestone.\n\nEverything you type and import stays in this browser. Use **Data → Export progress** to back up or move to your iPad.\n",
  "data_schema": "## CSV format for your own data\n\nYour logger should write two files. Extra columns are fine and stay available in Python.\n\n**sales.csv**, one row per completed sale. Required: `ts` (ISO time), `collection`, `model`, `backdrop`, `symbol`, `price_gram`. Recommended: `gift_id`, `mint`, `model_rarity`, `backdrop_rarity`, `symbol_rarity` (per mille, as Telegram shows them), `venue`, `gram_usd`.\n\n**listings.csv**, one row per listing you saw. Required: `listed_at`, `collection`, `model`, `backdrop`, `symbol`, `list_price_gram`. Recommended: `listing_id`, `gift_id`, `mint`, the rarity columns, `venue`, and `sold_at` (blank if it hasn't sold or was delisted).\n\nLook at `data/sample_sales.csv` and `data/sample_listings.csv` in the repo for exact examples. Skill 1.1 covers where the data comes from and what can go wrong.\n",
  "sandbox_starter": "# Everything is loaded: sales, listings, np, pd, plt, FEE (and truth, on sample data).\nprint(sales.shape, listings.shape)\nprint(sales.groupby(\"collection\")[\"price_gram\"].median().round(2))\n\nsales[\"log_price\"] = np.log(sales[\"price_gram\"])\nfor c, g in sales.groupby(\"collection\"):\n    plt.hist(g[\"log_price\"], bins=40, alpha=0.5, label=c)\nplt.xlabel(\"log price (Gram)\"); plt.legend(); plt.show()\n",
  "modules": [
@@ -1776,6 +1776,217 @@
    }
   }
  },
+ "experiments": [
+  {
+   "id": "sqrt-n",
+   "title": "How fast does an average settle down?",
+   "skill": "m1-spread-and-averages",
+   "question": "You estimate a gift's price from its last n sales. How much better does the estimate get when n doubles, and does the mean or the median win?",
+   "predict": "With 4× as many sales, how much smaller is the typical error? And with heavy-tailed noise, which estimator is most accurate?",
+   "code": "# Sliders: move them and the code reruns.\nn = param(\"sales in the sample\", 20, 2, 400)\ntails = choose(\"noise\", \"heavy tails\", [\"normal\", \"heavy tails\"])\n\ntrue_price = 20.0   # Gram. We know it because we made the data up.\nnoise_sd = 0.25     # log scale: a typical sale is ~25% off the true price\n\ndef one_sample(rng, n):\n    \"\"\"n fake sales of the same gift.\"\"\"\n    if tails == \"normal\":\n        e = rng.normal(0, noise_sd, n)\n    else:  # t distribution, 3 degrees of freedom: mostly calm, a few wild sales\n        e = rng.standard_t(3, n) * noise_sd / np.sqrt(3)\n    return true_price * np.exp(e)\n\n# ---- the algorithms under test: each turns n prices into one estimate ----\ndef est_mean(x):\n    return x.mean()\n\ndef est_median(x):\n    return np.median(x)\n\ndef est_trimmed(x):  # drop the top and bottom 10%, average the rest\n    k = len(x) // 10\n    return np.sort(x)[k:len(x) - k].mean()\n\nestimators = {\"mean\": est_mean, \"median\": est_median, \"trimmed mean\": est_trimmed}\n\n# Run the experiment 2000 times and look at the spread of answers.\nres = repeat(lambda rng: {name: f(one_sample(rng, n)) for name, f in estimators.items()}, n=2000)\nerr = np.log(res / true_price)   # log error: 0.10 means about 10% too high\nprint(f\"n = {n}, {tails} noise\")\nprint(pd.DataFrame({\"typical error (sd)\": err.std(), \"bias (avg error)\": err.mean()}).round(3))\n\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nfor name in estimators:\n    ax[0].hist(err[name], bins=60, range=(-0.5, 0.5), alpha=0.5, label=name)\nax[0].set_title(f\"error of each estimate, n = {n}\")\nax[0].legend()\n\n# The √n rule: how the median's error shrinks with sample size.\nns = np.unique(np.geomspace(2, 400, 14).astype(int))\nsd = [np.log(repeat(lambda rng: est_median(one_sample(rng, k)), n=400, seed=1) / true_price).std() for k in ns]\nax[1].loglog(ns, sd, \"o-\", label=\"median: measured\")\nax[1].loglog(ns, sd[0] * np.sqrt(ns[0] / ns), \"k--\", label=\"1/√n\")\nax[1].axvline(n, color=\"gray\", lw=1)\nax[1].set_xlabel(\"sales in the sample\")\nax[1].set_title(\"typical error vs n\")\nax[1].legend()\nplt.show()\n",
+   "try": [
+    "Move n from 25 to 100. The error should halve, not quarter. That's the √n rule.",
+    "Switch to normal noise. The mean is now the most accurate. Switch back: the median and trimmed mean win.",
+    "With heavy tails, push n to 400 and watch the mean's error: it doesn't shrink, it grows. These fake prices have such a fat right tail that their true mean is infinite, so averaging more sales never settles. The median doesn't care.",
+    "Look at the bias column. The mean of prices sits above the true price even with normal noise. Why? (Hint is in the next experiment.)",
+    "Write your own estimator, for example the median of the 5 most recent sales, and add it to `estimators`."
+   ],
+   "notice": "Error shrinks like $1/\\sqrt{n}$: 4× the sales buys half the error. For a thin gift with 6 sales a week, a month of data only gets you about 2× better than one week, and the price has moved by then. That trade-off (more data vs staler data) runs through the whole course.\n\nWith heavy tails, a single wild sale drags the mean around; the median ignores it. Real gift sales have heavy tails, which is why the course leans on medians and log prices.\n"
+  },
+  {
+   "id": "log-skew",
+   "title": "Why the \"average price\" is above most sales",
+   "skill": "m1-log-scale",
+   "question": "When prices are skewed, the mean, median and geometric mean disagree. By how much, and which one is \"the price\"?",
+   "predict": "With log spread σ = 0.5, what share of sales are below the mean price? 50%? More? Less?",
+   "code": "sigma = param(\"spread σ (sd of log price)\", 0.5, 0.05, 1.5, 0.05)\nmedian_true = 20.0\nrng = np.random.default_rng(0)\nprices = median_true * np.exp(rng.normal(0, sigma, 5000))   # log-normal prices\n\nmean = prices.mean()\nmedian = np.median(prices)\ngeo = np.exp(np.log(prices).mean())    # geometric mean = average in log space, mapped back\nprint(f\"mean {mean:.1f} | median {median:.1f} | geometric mean {geo:.1f}\")\nprint(f\"theory: mean = median × exp(σ²/2) = {median_true * np.exp(sigma**2 / 2):.1f}\")\nprint(f\"share of sales below the mean: {(prices < mean).mean():.0%}\")\n\n# Percent moves are symmetric in logs, not in Gram:\nup_down = 20 * 1.5 * (1 / 1.5)\nprint(f\"20 Gram, up 50% then down 33%: {up_down:.1f}  (+50% and -50% would give {20 * 1.5 * 0.5:.1f})\")\n\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nax[0].hist(prices, bins=80, range=(0, np.quantile(prices, 0.99)))\nax[0].axvline(mean, color=\"C1\", label=\"mean\")\nax[0].axvline(median, color=\"C2\", label=\"median\")\nax[0].set_title(\"price in Gram: long right tail\")\nax[0].legend()\nax[1].hist(np.log(prices), bins=80)\nax[1].axvline(np.log(mean), color=\"C1\")\nax[1].axvline(np.log(median), color=\"C2\")\nax[1].set_title(\"log price: symmetric\")\nplt.show()\n",
+   "try": [
+    "Push σ to 1.2. The mean runs far from the median, and most sales are below it.",
+    "Drop σ to 0.1. All three agree. Skew only matters when spread is large.",
+    "Replace `rng.normal` with `rng.standard_t(3, 5000) * sigma / np.sqrt(3)` (heavy tails). Which of the three moves most between reruns with different seeds?"
+   ],
+   "notice": "For log-normal prices, mean = median × $e^{\\sigma^2/2}$. A few expensive sales pull the mean up, so most sales sit below it. If you price a flip at \"the average\", you'll usually be asking too much.\n\nWorking in log price turns that skewed curve into a symmetric one, and makes +x% and −x% moves the same size. That's the reason every model in the course works on log price and converts back at the end.\n"
+  },
+  {
+   "id": "listing-survivorship",
+   "title": "Why the listings you see are overpriced",
+   "skill": "m1-listings-vs-sales",
+   "question": "Sellers list around fair value. Buyers take the cheap ones first. What does the order book look like after a month?",
+   "predict": "New listings are priced 10% over value on average. What's the median markup of the listings still up for sale on day 30?",
+   "code": "k = param(\"how picky buyers are (k)\", 6.0, 0.0, 12.0, 0.5)\nspread = param(\"spread of markups (log sd)\", 0.25, 0.05, 0.6, 0.05)\navg_markup = 0.10      # log markup over true value: 0.10 ≈ 10% over\ndays, per_day = 30, 40\n\nrng = np.random.default_rng(0)\nrows = []\nfor d in range(days):\n    markup = rng.normal(avg_markup, spread, per_day)\n    sell_rate = 0.25 * np.exp(-k * markup)       # sales per day: cheaper sells faster\n    listed = d + rng.uniform(0, 1, per_day)\n    sold = listed + rng.exponential(1 / sell_rate)\n    rows.append(pd.DataFrame({\"listed\": listed, \"markup\": markup, \"sold\": sold}))\nL = pd.concat(rows, ignore_index=True)\n\nnow = days\nbook = L[L.sold > now]       # what you'd see on the market today\nsales = L[L.sold <= now]     # what actually traded\n\nprint(\"median markup (log):\")\nprint(f\"  all new listings  {L.markup.median():+.2f}\")\nprint(f\"  sold              {sales.markup.median():+.2f}\")\nprint(f\"  still listed now  {book.markup.median():+.2f}   <- what a scraper of the order book sees\")\nprint(f\"  cheapest listing  {book.markup.min():+.2f}   (the 'floor')\")\n\nbins = np.linspace(-0.8, 1.2, 50)\nplt.hist(L.markup, bins, alpha=0.4, label=\"all new listings\")\nplt.hist(sales.markup, bins, alpha=0.5, label=\"sold\")\nplt.hist(book.markup, bins, alpha=0.5, label=\"still listed\")\nplt.axvline(0, color=\"k\", lw=1)\nplt.xlabel(\"log markup over true value\")\nplt.legend()\nplt.show()\n",
+   "try": [
+    "Set k to 0 (buyers don't care about price). The book now looks like new listings. The bias comes entirely from cheap ones leaving.",
+    "Raise k to 12. Sales now happen below value on average (only bargains move), while the book stays far above it.",
+    "The floor is below fair value on most settings, yet it's the listing most likely to be a trap (Module 8). Can you add a lemon to this simulation?"
+   ],
+   "notice": "The order book is what's *left over* after buyers picked through it, so it overstates value: survivorship bias. Sales are the honest signal of price; listings tell you about supply and asking behavior. This is why the course logs both and prices from sales.\n"
+  },
+  {
+   "id": "flip-ev",
+   "title": "Is this flip worth it?",
+   "skill": "m1-flip-ev",
+   "question": "You buy below value and resell after some days. Fees, market moves, noisy resale prices and bots beating you to the buy all eat the edge. What's left?",
+   "predict": "Buying 10% under value, with a 2% fee, 5 days to resell and 3% daily volatility, what's the chance a completed flip loses money?",
+   "code": "discount = param(\"buy discount vs value\", 0.10, 0.0, 0.40, 0.01)\nfee = param(\"fee on the sale\", 0.02, 0.0, 0.10, 0.005)\nhold = param(\"days until it resells\", 5, 1, 30)\nvol = param(\"market volatility per day\", 0.03, 0.0, 0.10, 0.005)\nresale_sd = param(\"resale price noise (log sd)\", 0.20, 0.0, 0.50, 0.01)\np_fill = param(\"chance you get it before a bot\", 0.3, 0.05, 1.0, 0.05)\n\ndef flip(rng, discount=discount):\n    \"\"\"Profit in Gram per attempt, for a gift worth 1 Gram today.\"\"\"\n    if rng.random() > p_fill:\n        return {\"filled\": False, \"profit\": 0.0}      # a bot bought it first\n    buy = 1 - discount\n    value_later = np.exp(rng.normal(0, vol * np.sqrt(hold)))     # market moved\n    sell = value_later * np.exp(rng.normal(-resale_sd**2 / 2, resale_sd))  # noisy, unbiased resale\n    return {\"filled\": True, \"profit\": sell * (1 - fee) - buy}\n\nr = repeat(flip, n=20000)\ndone = r.profit[r.filled]\nprint(f\"expected profit per attempt: {r.profit.mean():+.3f} Gram per Gram of value\")\nprint(f\"expected profit per completed flip: {done.mean():+.3f}\")\nprint(f\"completed flips that lose money: {(done < 0).mean():.0%}\")\nprint(f\"worst 5% of completed flips: {np.quantile(done, 0.05):+.3f}\")\n\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nax[0].hist(done, bins=80)\nax[0].axvline(0, color=\"k\")\nax[0].set_title(\"profit of completed flips\")\nds = np.linspace(0, 0.4, 21)\nev = [repeat(lambda rng: flip(rng, d), n=3000, seed=2).profit.mean() for d in ds]\nax[1].plot(ds, ev, \"o-\")\nax[1].axhline(0, color=\"k\")\nax[1].axvline(discount, color=\"gray\", lw=1)\nax[1].set_xlabel(\"buy discount\")\nax[1].set_title(\"expected profit per attempt\")\nplt.show()\n",
+   "try": [
+    "Find the break-even discount with the default settings. Then double the fee. How far does it move?",
+    "Set volatility to 0 and resale noise to 0. Now every completed flip has the same profit. Which input creates most of the risk?",
+    "Set resale noise to 0, then compare hold 1 day with 30 days. Expected profit barely moves, but the loss rate goes from 0% to about 30%. That's the case for selling fast.",
+    "p_fill scales profit per attempt but not per flip. Which number matters for your time?"
+   ],
+   "notice": "Expected profit is roughly discount − fee, almost independent of volatility, but the *risk* of a single flip is set by volatility × √(hold) and resale noise. A positive-EV flip can lose money 30–40% of the time, so you judge a strategy on many flips, never one.\n\nBots taking the best deals (p_fill) is the hidden cost: the listings you actually get to buy are the ones fast traders passed on. Module 8 makes this concrete with lemons.\n"
+  },
+  {
+   "id": "ci-vs-pi",
+   "title": "An interval for the price vs an interval for the next sale",
+   "skill": "m2-ci-vs-pi",
+   "question": "More sales make you surer about the typical price. Do they make you surer about what the next sale will be?",
+   "predict": "With 300 sales, roughly how often does the 90% confidence interval for the typical price contain the *next* sale?",
+   "code": "from scipy import stats\n\nn = param(\"sales so far\", 10, 2, 300)\nsd = param(\"noise (log sd)\", 0.25, 0.05, 0.6, 0.05)\ntrue_mu = np.log(20)      # true typical log price\nt = stats.t.ppf(0.95, n - 1)  # multiplier for a 90% two-sided interval\n\ndef trial(rng):\n    y = rng.normal(true_mu, sd, n)       # the sales you have (log prices)\n    nxt = rng.normal(true_mu, sd)        # the next sale\n    m, s = y.mean(), y.std(ddof=1)\n    ci = t * s / np.sqrt(n)              # half-width: uncertainty about the typical price\n    pi = t * s * np.sqrt(1 + 1 / n)      # half-width: uncertainty about one new sale\n    return {\"CI catches typical price\": abs(m - true_mu) <= ci,\n            \"CI catches next sale\": abs(nxt - m) <= ci,\n            \"PI catches next sale\": abs(nxt - m) <= pi,\n            \"CI width ×\": np.exp(2 * ci), \"PI width ×\": np.exp(2 * pi)}\n\nr = repeat(trial, n=4000)\nprint(f\"n = {n}: how often each 90% interval does its job\")\nprint(r.mean().round(3).to_string())\n\nns = np.arange(2, 301)\ntt = stats.t.ppf(0.95, ns - 1)\nplt.plot(ns, np.exp(2 * tt * sd / np.sqrt(ns)), label=\"CI width (hi/lo)\")\nplt.plot(ns, np.exp(2 * tt * sd * np.sqrt(1 + 1 / ns)), label=\"PI width (hi/lo)\")\nplt.axvline(n, color=\"gray\", lw=1)\nplt.xscale(\"log\")\nplt.xlabel(\"sales so far\")\nplt.ylabel(\"hi / lo\")\nplt.ylim(1, None)\nplt.legend()\nplt.show()\n",
+   "try": [
+    "Slide n from 10 to 300. The CI shrinks toward nothing; the PI levels off. The floor of the PI is the market's own noise.",
+    "At n = 300 the CI is narrow and still 90% right about the typical price, yet it catches the next sale only a small share of the time.",
+    "Double the noise. Which interval cares?",
+    "Replace `rng.normal` for the sales with heavy tails (`true_mu + rng.standard_t(3, n) * sd / np.sqrt(3)`, same for the next sale). Does the PI still cover 90%?"
+   ],
+   "notice": "A confidence interval is about the *typical* price and shrinks like $1/\\sqrt{n}$. A prediction interval is about *one sale* and can never get narrower than the sale-to-sale noise. When you're deciding whether a listing is cheap, you want the prediction interval: a price outside the CI is normal; a price outside the PI is news.\n"
+  },
+  {
+   "id": "bootstrap",
+   "title": "When does the bootstrap tell the truth?",
+   "skill": "m2-bootstrap",
+   "question": "The bootstrap reuses your one sample to guess how much an estimate would vary across samples. When does that guess match reality?",
+   "predict": "For the median of 15 sales, will the bootstrap's spread be close to the real spread? What about the max?",
+   "code": "n = param(\"sales in the sample\", 15, 3, 200)\nstat = choose(\"statistic\", \"median\", [\"median\", \"mean\", \"90th percentile\", \"max\"])\nB = 2000\n\nf = {\"median\": lambda x: np.median(x, axis=-1),\n     \"mean\": lambda x: np.mean(x, axis=-1),\n     \"90th percentile\": lambda x: np.quantile(x, 0.9, axis=-1),\n     \"max\": lambda x: np.max(x, axis=-1)}[stat]\n\ndef draw(rng, size):  # the market: heavy-tailed sales around 20 Gram\n    return 20 * np.exp(rng.standard_t(4, size) * 0.18)\n\nrng = np.random.default_rng(0)\nx = draw(rng, n)                       # the ONE sample you actually have\n\n# Bootstrap: resample your sample with replacement, recompute the statistic.\nboot = f(rng.choice(x, size=(B, n)))\n# Reality (only possible in a simulation): fresh samples from the market.\nreal = f(draw(rng, (B, n)))\n\nprint(f\"{stat} of your sample: {f(x):.2f}\")\nprint(f\"bootstrap spread (sd): {boot.std():.2f}\")\nprint(f\"real spread (sd):      {real.std():.2f}\")\nprint(f\"distinct bootstrap values: {len(np.unique(boot))} of {B}\")\n\nplt.hist(boot - f(x), bins=50, alpha=0.5, density=True, label=\"bootstrap: estimate − your value\")\nplt.hist(real - np.median(real), bins=50, alpha=0.5, density=True, label=\"reality: estimate − typical value\")\nplt.title(f\"{stat}, n = {n}\")\nplt.legend()\nplt.show()\n",
+   "try": [
+    "Median at n = 5, then n = 50. At 5 the bootstrap histogram is lumpy (only a few distinct values) but the spread is roughly right.",
+    "Switch to max. The bootstrap can never produce a value above your sample's max, so it badly understates the spread, at any n.",
+    "Change the seed in `default_rng(0)` a few times at n = 15. The bootstrap answer moves with your sample; reality doesn't. That's its main limit with thin data."
+   ],
+   "notice": "The bootstrap treats your sample as a stand-in for the market. That works for smooth statistics (mean, median, middle quantiles) once n isn't tiny. It fails for statistics driven by the extremes (max, the 99th percentile, the floor), because your sample has no values beyond its own edges. For thin gifts, it also inherits whatever luck your few sales had.\n"
+  },
+  {
+   "id": "conformal-drift",
+   "title": "Conformal coverage when the market moves",
+   "skill": "m2-conformal",
+   "question": "Split conformal guarantees 90% coverage if the future looks like the past. How fast does that break when prices drift, and does refitting fix it?",
+   "predict": "With prices drifting 1% a day, what coverage does a fit-once 90% interval have a month later?",
+   "code": "drift = param(\"price drift per day\", 0.01, -0.03, 0.03, 0.002)\nwindow = param(\"calibration window (days)\", 14, 3, 25)\nmode = choose(\"method\", \"fit once\", [\"fit once\", \"refit daily\"])\nlevel = 0.9\n\nmk = simulate_market(days=90, sales_per_day=25, vol=0.0, drift=drift, noise=0.25,\n                     n_models=1, model_sd=0, seed=3)\ny = np.log(mk.price)\n\ndef interval(train_y, cal_y):\n    center = np.median(train_y)                      # the \"model\"\n    scores = np.sort(np.abs(cal_y - center))\n    k = min(int(np.ceil((len(scores) + 1) * level)), len(scores))\n    return center, scores[k - 1]\n\ninside = []\nfor d in range(30, 90):\n    if mode == \"fit once\":\n        tr = mk.day < 30 - window\n        cal = (mk.day >= 30 - window) & (mk.day < 30)\n    else:\n        tr = (mk.day >= d - 2 * window) & (mk.day < d - window)\n        cal = (mk.day >= d - window) & (mk.day < d)\n    c, q = interval(y[tr], y[cal])\n    today = mk.day == d\n    inside.append(pd.DataFrame({\"day\": d, \"inside\": np.abs(y[today] - c) <= q}))\ncov = pd.concat(inside).groupby(\"day\").inside.mean()\n\nprint(f\"overall coverage, days 30–89: {cov.mean():.1%} (target {level:.0%})\")\nprint(f\"last 10 days: {cov.tail(10).mean():.1%}\")\ncov.rolling(5, min_periods=1).mean().plot(label=\"coverage (5-day avg)\")\nplt.axhline(level, color=\"k\", ls=\"--\", label=\"target\")\nplt.ylim(0, 1.05)\nplt.xlabel(\"day\")\nplt.legend()\nplt.show()\n",
+   "try": [
+    "Set drift to 0. Coverage sits at 90% whatever the method. That's the guarantee working.",
+    "Drift 1%/day with \"fit once\": coverage slides as the price walks away. Switch to \"refit daily\" and it mostly recovers.",
+    "With refit daily, try a window of 3 days, then 25. Short windows track drift but are noisier; long ones lag. Where is the sweet spot for 1%/day?",
+    "The refit still lags a little: its center is always `window` days old. Can you change `interval` to fix that?"
+   ],
+   "notice": "Conformal's guarantee needs exchangeability: tomorrow's sales must look like the calibration sales. Drift breaks it, and the miss grows with how stale the fit is. Refitting on a recent window trades a little noise for much less bias. In a market with hype cycles, *always* grade intervals on later days, never on the days you calibrated on.\n"
+  },
+  {
+   "id": "ridge",
+   "title": "Overfitting and shrinkage with many models and few sales",
+   "skill": "m3-ridge",
+   "question": "A collection has dozens of models and most have a handful of sales. How much should you trust each model's own average, and what does ridge do about it?",
+   "predict": "With 150 sales across 40 models, will the best λ be near 0 (trust every model's data) or large (shrink toward the collection average)?",
+   "code": "n_sales = param(\"sales to learn from\", 150, 30, 1000, 10)\nn_models = param(\"number of models\", 40, 5, 80)\n\nmk = simulate_market(days=1, sales_per_day=2 * n_sales, vol=0, n_models=n_models,\n                     model_sd=0.15, noise=0.4, seed=4)\nrng = np.random.default_rng(1)\nis_train = rng.random(len(mk)) < 0.5\nX = pd.get_dummies(mk.model).to_numpy(float)      # one column per model\ny = np.log(mk.price.to_numpy())\nXtr, ytr, Xte, yte = X[is_train], y[is_train], X[~is_train], y[~is_train]\ntrue_te = mk.true_log.to_numpy()[~is_train]\nnames = pd.get_dummies(mk.model).columns\ntrue_model = np.log(20) + np.array([mk.attrs[\"model_effect\"][m] for m in names])  # each model's true log price\n\ndef ridge(X, y, lam):\n    \"\"\"Ridge by hand: minimise squared error + lam × (sum of squared coefficients).\"\"\"\n    xm, ym = X.mean(0), y.mean()\n    Xc, yc = X - xm, y - ym\n    beta = np.linalg.solve(Xc.T @ Xc + lam * np.eye(X.shape[1]), Xc.T @ yc)\n    return lambda Xnew: ym + (Xnew - xm) @ beta, beta\n\nlams = np.geomspace(1e-3, 1e3, 40)\nrows = []\nfor lam in lams:\n    predict, beta = ridge(Xtr, ytr, lam)\n    rows.append({\"lam\": lam,\n                 \"train error\": np.mean(np.abs(predict(Xtr) - ytr)),\n                 \"test error\": np.mean(np.abs(predict(Xte) - yte)),\n                 \"error vs truth\": np.mean(np.abs(predict(Xte) - true_te)),\n                 \"per-model error vs truth\": np.mean(np.abs(predict(np.eye(len(names))) - true_model)),\n                 **{f\"b{j}\": b for j, b in enumerate(beta[:8])}})\nR = pd.DataFrame(rows)\nbest = R.loc[R[\"test error\"].idxmin()]\nprint(f\"{is_train.sum()} training sales, {n_models} models\")\nprint(f\"best λ = {best.lam:.2f} (≈ pseudo-sales added to every model)\")\nprint(f\"test error:     {best['test error']:.3f} vs {R['test error'].iloc[0]:.3f} with no shrinkage\")\nprint(f\"error vs truth: {best['error vs truth']:.3f} vs {R['error vs truth'].iloc[0]:.3f} with no shrinkage\")\nb2 = R.loc[R[\"per-model error vs truth\"].idxmin()]\nprint(f\"per model (rare models count as much as popular ones): {b2['per-model error vs truth']:.3f} \"\n      f\"at λ = {b2.lam:.2f} vs {R['per-model error vs truth'].iloc[0]:.3f} with no shrinkage\")\n\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nfor c in [\"train error\", \"test error\", \"error vs truth\", \"per-model error vs truth\"]:\n    ax[0].plot(R.lam, R[c], label=c)\nax[0].axvline(best.lam, color=\"gray\", lw=1)\nax[0].set_xscale(\"log\"); ax[0].set_xlabel(\"λ\"); ax[0].legend()\nax[0].set_title(\"error (log scale, mean absolute)\")\nax[1].plot(R.lam, R[[f\"b{j}\" for j in range(min(8, n_models))]])\nax[1].set_xscale(\"log\"); ax[1].set_xlabel(\"λ\")\nax[1].set_title(\"model premiums shrink toward 0\")\nplt.show()\n",
+   "try": [
+    "Raise sales to 1000. The best λ barely moves, but the gain from shrinking almost disappears: adding one pseudo-sale to a model with 25 real ones changes little.",
+    "Drop to 30 sales with 80 models. Training error at λ ≈ 0 is tiny and test error is awful. That gap is overfitting.",
+    "The two \"vs truth\" lines are only available in a simulation. Per model, shrinkage helps more than per sale. Why? (Most sales are of popular models, which have plenty of data.)",
+    "Ridge shrinks every model the same amount. A model with 40 sales deserves less shrinkage than one with 2. Module 4's partial pooling does exactly that."
+   ],
+   "notice": "With few sales per model, each model's own average is mostly noise, so trusting it fully (λ ≈ 0) fits the training data and fails on new sales. Shrinking toward the collection average gives up a little bias for a large cut in variance. With dummy features, λ works like a number of pseudo-sales at the collection average added to every model: it matters a lot for a model with 2 sales and hardly at all for one with 200. You pick λ on held-out data, not by eye. Note that test error against real sales moves less than error against the truth, because sale noise is in both.\n"
+  },
+  {
+   "id": "leakage",
+   "title": "How random cross-validation flatters a method in a moving market",
+   "skill": "m3-time-split-cv",
+   "question": "You score a pricing method with random cross-validation, then walk forward through time the way you'd really use it. Do they agree?",
+   "predict": "With the market moving 6% a day and sales noise of 10%, how much smaller will random CV say the error is, compared with the real next-day error?",
+   "code": "vol = param(\"market volatility per day\", 0.06, 0.0, 0.15, 0.01)\nnoise = param(\"sale noise (log sd)\", 0.10, 0.02, 0.40, 0.02)\nk = param(\"neighbours used (k)\", 15, 1, 200)\n\nmk = simulate_market(days=60, sales_per_day=20, vol=vol, noise=noise, n_models=1, model_sd=0, seed=5)\nt = (mk.ts - mk.ts.min()).dt.total_seconds().to_numpy() / 86400   # time in days\ny = np.log(mk.price.to_numpy())\n\ndef knn_predict(t_train, y_train, t_new, k):\n    \"\"\"The method under test: median of the k sales closest in time.\"\"\"\n    d = np.abs(t_new[:, None] - t_train[None, :])\n    idx = np.argsort(d, axis=1)[:, :k]\n    return np.median(y_train[idx], axis=1)\n\nfold = np.random.default_rng(0).integers(0, 5, len(y))\n\ndef random_cv(k):\n    \"\"\"Random 5-fold CV: each test sale has neighbours on both sides of it in time.\"\"\"\n    return np.mean([np.mean(np.abs(knn_predict(t[fold != f], y[fold != f], t[fold == f], k) - y[fold == f]))\n                    for f in range(5)])\n\ndef walk_forward_error(k):\n    \"\"\"What you'd really get: each day, predict from earlier sales only.\"\"\"\n    errs = [np.abs(knn_predict(t[t < d], y[t < d], t[(t >= d) & (t < d + 1)], k) - y[(t >= d) & (t < d + 1)])\n            for d in range(30, 60)]\n    return np.mean(np.concatenate(errs))\n\ncv, real = random_cv(k), walk_forward_error(k)\nprint(f\"k = {k}: random CV says {cv:.3f}, walk-forward gives {real:.3f} \"\n      f\"(CV understates the error by {1 - cv / real:.0%})\")\n\nks = [1, 3, 5, 10, 20, 50, 100, 200]\ncvs, reals = [random_cv(j) for j in ks], [walk_forward_error(j) for j in ks]\nprint(f\"best k by random CV: {ks[int(np.argmin(cvs))]}, best k walking forward: {ks[int(np.argmin(reals))]}\")\nplt.plot(ks, cvs, \"o-\", label=\"random 5-fold CV\")\nplt.plot(ks, reals, \"o-\", label=\"walk-forward (real)\")\nplt.axvline(k, color=\"gray\", lw=1)\nplt.xscale(\"log\")\nplt.xlabel(\"k\")\nplt.ylabel(\"mean absolute log error\")\nplt.legend()\nplt.show()\n",
+   "try": [
+    "Set volatility to 0. The curves almost meet (walk-forward is a little worse, because it only has neighbours on one side). Leakage needs a moving market.",
+    "Raise volatility to 0.15. Random CV still looks calm, because each test sale's neighbours include sales from just after it. Walk-forward error climbs, fastest for large k.",
+    "Raise the noise to 0.4 at volatility 0.06. The gap shrinks: when sales are very noisy, knowing the future level helps less.",
+    "Compare the two \"best k\" lines at volatility 0.15. If random CV picks a different k than walking forward, CV didn't just misreport the error, it picked the wrong settings."
+   ],
+   "notice": "Random CV lets the method peek at sales from just after each test sale, information you'll never have when trading. In a market that moves, that makes every method look better than it is, and it flatters methods that average over long stretches of time the most. Split by time, or better, walk forward one day at a time, which is what Module 8 does.\n"
+  },
+  {
+   "id": "pooling",
+   "title": "Partial pooling, one backdrop at a time",
+   "skill": "m4-partial-pooling",
+   "question": "Thirty backdrops, some with 40 sales and some with 1. Should you use each backdrop's own average, the overall average, or something in between?",
+   "predict": "For a backdrop with 2 sales, which estimate is usually closest to its true premium: its own average, zero (the overall average), or a blend?",
+   "code": "tau_true = param(\"true spread of backdrop premiums τ\", 0.15, 0.0, 0.6, 0.01)\ntau = param(\"τ you assume\", 0.15, 0.01, 1.0, 0.01)\nsigma = 0.3      # sale-to-sale noise (log)\nJ = 30\n\nrng = np.random.default_rng(6)\neffect = rng.normal(0, tau_true, J)                    # true premium of each backdrop\nn = np.clip(rng.geometric(0.08, J), 1, 60)             # sales per backdrop: mostly few\nybar = effect + rng.normal(0, sigma / np.sqrt(n))      # each backdrop's own average\n\nno_pool = ybar\nfull_pool = np.zeros(J)\nw = n / (n + sigma**2 / tau**2)        # weight on a backdrop's own data: more sales, more weight\npartial = w * ybar\n\nerr = lambda est: np.mean(np.abs(est - effect))\nprint(f\"mean abs error vs the true premium (log):\")\nprint(f\"  own average only  {err(no_pool):.3f}\")\nprint(f\"  overall average   {err(full_pool):.3f}\")\nprint(f\"  partial pooling   {err(partial):.3f}\")\nprint(f\"pseudo-sales of prior = σ²/τ² = {sigma**2 / tau**2:.1f}\")\n\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nfor j in range(J):\n    ax[0].annotate(\"\", (n[j], partial[j]), (n[j], ybar[j]), arrowprops=dict(arrowstyle=\"->\", color=\"C0\", alpha=0.6))\nax[0].scatter(n, effect, color=\"k\", s=12, label=\"truth\", zorder=3)\nax[0].set_xscale(\"log\"); ax[0].set_xlabel(\"sales of that backdrop\")\nax[0].set_title(\"own average → pooled estimate\"); ax[0].legend()\ntaus = np.geomspace(0.01, 1, 40)\nax[1].plot(taus, [err(n / (n + sigma**2 / t**2) * ybar) for t in taus])\nax[1].axvline(tau, color=\"gray\", lw=1)\nif tau_true > 0:\n    ax[1].axvline(tau_true, color=\"k\", ls=\"--\", lw=1, label=\"true τ\")\n    ax[1].legend()\nax[1].set_xscale(\"log\"); ax[1].set_xlabel(\"τ you assume\"); ax[1].set_title(\"error vs your τ\")\nplt.show()\n",
+   "try": [
+    "Long arrows on the left, short on the right: backdrops with few sales get pulled hard toward 0, well-sold ones barely move.",
+    "Set the true τ to 0 (backdrops don't matter). Full pooling wins, and partial pooling gets close if you assume a small τ.",
+    "Set the true τ to 0.5 and leave your τ at 0.15. You're now over-shrinking, and partial pooling loses to the backdrops' own averages. Set your τ to 0.5 too and it wins again.",
+    "The right panel is lowest near the true τ. Module 4.3 estimates τ from the data instead of guessing."
+   ],
+   "notice": "Partial pooling gives each backdrop weight $n/(n + \\sigma^2/\\tau^2)$ on its own data: the prior is worth $\\sigma^2/\\tau^2$ pseudo-sales. With τ near the truth it beats both extremes. With τ far too small it over-shrinks real differences, which is why 4.3 learns τ from the data instead of guessing. For thin gifts this is the single most useful idea in the course.\n"
+  },
+  {
+   "id": "bayes-stream",
+   "title": "A belief that updates sale by sale",
+   "skill": "m4-bayes-updating",
+   "question": "You start with a guess about a new gift's price and update as sales arrive. How long does a wrong prior keep you wrong?",
+   "predict": "Your prior says 30 Gram, worth 5 pseudo-sales. The true price is 20. After 10 sales, where is your estimate?",
+   "code": "prior_guess = param(\"prior guess (Gram)\", 30.0, 5.0, 60.0, 1.0)\nk = param(\"prior strength (pseudo-sales)\", 5, 0, 50)\ntrue_price = param(\"true price (Gram)\", 20.0, 5.0, 60.0, 1.0)\nsigma = 0.25        # sale noise in log space, assumed known\nN = 40\n\nrng = np.random.default_rng(7)\ny = np.log(true_price) + rng.normal(0, sigma, N)          # sales, in log\n\nm0 = np.log(prior_guess)\nn = np.arange(1, N + 1)\ncsum = np.cumsum(y)\npost_mean = (k * m0 + csum) / (k + n)                      # prior counts as k sales\npost_sd = sigma / np.sqrt(k + n)\nraw = csum / n\n\nprint(f\"after 10 sales: posterior {np.exp(post_mean[9]):.1f}, raw average {np.exp(raw[9]):.1f}, truth {true_price:.0f}\")\nprint(f\"after 40 sales: posterior {np.exp(post_mean[-1]):.1f}, raw average {np.exp(raw[-1]):.1f}\")\n\nplt.fill_between(n, np.exp(post_mean - 1.645 * post_sd), np.exp(post_mean + 1.645 * post_sd), alpha=0.25, label=\"90% band\")\nplt.plot(n, np.exp(post_mean), label=\"posterior median\")\nplt.plot(n, np.exp(raw), \".\", label=\"raw average of sales\")\nplt.axhline(true_price, color=\"k\", ls=\"--\", label=\"truth\")\nplt.xlabel(\"sales seen\")\nplt.ylabel(\"Gram\")\nplt.legend()\nplt.show()\n",
+   "try": [
+    "Set the prior strength to 0. The posterior is just the raw average, jumpy at first.",
+    "Strength 50 with a wrong guess: you stay wrong for a long time and the band says you're confident. Overconfident priors are the main risk.",
+    "Set the guess equal to the truth. Now the prior helps: the posterior beats the raw average for the first sales.",
+    "Where does a good prior come from for a new gift? (Answer: the collection's other models, which is partial pooling again.)"
+   ],
+   "notice": "With a normal prior and normal noise, Bayes is just a weighted average: the prior counts as k sales. A prior worth a few sales smooths the first noisy observations and then gets out of the way. A prior worth 50 sales takes about 50 sales to overrule. Pick k from how much you'd really trust the guess, not from how sure you feel.\n"
+  },
+  {
+   "id": "metropolis",
+   "title": "Tuning a Metropolis sampler",
+   "skill": "m4-mcmc",
+   "question": "Metropolis wanders around the posterior, accepting or rejecting proposed steps. How does the step size change what you get?",
+   "predict": "Will a tiny step size (0.01) give a good picture of the posterior after 3000 steps? What about a huge one (5)?",
+   "code": "step = param(\"proposal step size\", 0.3, 0.01, 5.0, 0.01)\nstart = param(\"starting value (log Gram)\", 3.0, 0.0, 6.0, 0.1)\nn_steps = 3000\n\n# Data: 8 sales of a thin gift. Heavy-tailed likelihood, so no formula for the posterior.\ny = np.log([18.5, 22.0, 19.1, 40.0, 20.7, 17.9, 21.3, 23.4])\ndef log_post(mu):\n    prior = -0.5 * ((mu - np.log(25)) / 1.0) ** 2              # prior: around 25 Gram, wide\n    like = np.sum(-2.5 * np.log1p(((y - mu) / 0.2) ** 2 / 4))  # t(4) likelihood, scale 0.2\n    return prior + like\n\nrng = np.random.default_rng(8)\nchain = np.empty(n_steps)\nmu, lp, accepted = start, log_post(start), 0\nfor i in range(n_steps):\n    prop = mu + rng.normal(0, step)\n    lp_prop = log_post(prop)\n    if np.log(rng.random()) < lp_prop - lp:      # accept with prob min(1, ratio)\n        mu, lp, accepted = prop, lp_prop, accepted + 1\n    chain[i] = mu\n\n# Effective sample size: how many independent draws the chain is worth.\nx = chain[500:] - chain[500:].mean()\nac = np.correlate(x, x, \"full\")[len(x) - 1:] / (x @ x)\ncut = np.argmax(ac < 0.05) if (ac < 0.05).any() else len(ac)\ness = len(x) / (1 + 2 * ac[1:cut].sum())\nprint(f\"acceptance rate {accepted / n_steps:.0%}, effective samples ≈ {ess:.0f} of {len(x)}\")\nprint(f\"posterior median ≈ {np.exp(np.median(chain[500:])):.1f} Gram\")\n\ngrid = np.linspace(2, 4, 400)\ndens = np.exp([log_post(g) for g in grid]); dens /= dens.sum() * (grid[1] - grid[0])\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nax[0].plot(chain, lw=0.6); ax[0].axvline(500, color=\"gray\", lw=1)\nax[0].set_title(\"trace (grey line: end of burn-in)\"); ax[0].set_xlabel(\"step\")\nax[1].hist(chain[500:], bins=60, density=True, alpha=0.6, label=\"chain\")\nax[1].plot(grid, dens, \"k\", label=\"exact (grid)\")\nax[1].set_xlim(2.6, 3.6); ax[1].legend(); ax[1].set_title(\"posterior of log price\")\nplt.show()\n",
+   "try": [
+    "Step 0.01: almost every step is accepted but the chain crawls; the trace looks like a slow drift and ESS is tiny.",
+    "Step 5: almost every proposal is rejected; the trace is flat with rare jumps.",
+    "Find the step with the most effective samples. Its acceptance rate should be around 40–50% for one parameter.",
+    "Start at 0.5 with a small step. How much of the chain is wasted climbing to the posterior? That's why you drop a burn-in."
+   ],
+   "notice": "Metropolis always converges eventually, but \"eventually\" depends on the step. Too small and it explores by a random walk of tiny steps; too large and it's stuck rejecting. Judge a run by its effective sample size and trace plot, not by the number of steps. PyMC tunes this for you, which is why you use it for real models.\n"
+  },
+  {
+   "id": "best-of-many",
+   "title": "The best of many worthless strategies",
+   "skill": "m8-multiple-testing",
+   "question": "You backtest many strategy variants that all have zero real edge and keep the best. How good does the winner look, and how good is it next month?",
+   "predict": "The best of 200 zero-edge strategies, over 90 days: will its annualised Sharpe ratio look like 0, 1, or above 2?",
+   "code": "N = param(\"strategies tried\", 200, 1, 2000)\ndays = param(\"days of backtest\", 90, 20, 365)\n\nrng = np.random.default_rng(9)\nr = rng.normal(0, 0.02, (N, days))           # daily returns: pure noise, no edge\nsharpe = r.mean(1) / r.std(1) * np.sqrt(365)\nbest = sharpe.argmax()\nfuture = np.random.default_rng(101).normal(0, 0.02, days)   # the winner's next period: still no edge\nsr_future = future.mean() / future.std() * np.sqrt(365)\n\nexpected_max = np.sqrt(2 * np.log(max(N, 2))) * np.sqrt(365 / days)\nprint(f\"best in-sample Sharpe: {sharpe[best]:.2f} (rough theory for the max of noise: {expected_max:.2f})\")\nprint(f\"the same strategy afterwards: {sr_future:.2f} (pure noise: ±{np.sqrt(365 / days):.1f} either way is normal)\")\nprint(f\"strategies with Sharpe > 1: {(sharpe > 1).sum()} of {N}\")\n\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nax[0].hist(sharpe, bins=50)\nax[0].axvline(sharpe[best], color=\"C3\", label=\"the one you'd pick\")\nax[0].set_title(\"in-sample Sharpe of all strategies\"); ax[0].legend()\nax[1].plot(np.cumsum(r[best]), label=\"backtest\")\nax[1].plot(days + np.arange(days), r[best].sum() + np.cumsum(future), label=\"after you go live\")\nax[1].axvline(days, color=\"gray\", lw=1); ax[1].legend(); ax[1].set_title(\"winner's cumulative return\")\nplt.show()\n",
+   "try": [
+    "Set N = 1. The Sharpe is honest noise around 0.",
+    "Raise N to 2000. The winner looks great, purely from luck. It does nothing after you go live.",
+    "Lengthen the backtest to 365 days. The best Sharpe falls a lot: longer tests make luck harder.",
+    "Give one strategy a real edge (add `r[0] += 0.002`) and see whether it still wins against 2000 lucky ones."
+   ],
+   "notice": "The maximum of N noisy Sharpe ratios grows like $\\sqrt{2\\ln N}$, so trying enough variants guarantees an impressive winner with no edge at all. Count every variant you tried, then judge the winner against what the best of that many duds would score (the deflated Sharpe ratio), or test it on data it has never seen.\n"
+  },
+  {
+   "id": "pricer-bench",
+   "title": "Build a pricer and race it against baselines",
+   "skill": "m8-walk-forward",
+   "question": "Write your own pricing algorithm and test it walk-forward on a market where you know the true price. Does it beat simple baselines, and are its intervals honest?",
+   "predict": "Will a model that knows about gift models (premiums) beat a 7-day rolling median? By how much, and in which market conditions?",
+   "code": "# The market. Each slider changes the world your pricer has to survive.\nvol = param(\"market volatility per day\", 0.03, 0.0, 0.10, 0.005)\nper_day = param(\"sales per day\", 15, 1, 80)\nshock = param(\"hype shock on day 40\", 0.0, -0.6, 0.6, 0.05)\ntails = choose(\"noise\", \"heavy tails\", [\"normal\", \"heavy tails\"])\nseed = param(\"seed (a different market)\", 1, 1, 20)\n\nmk = simulate_market(days=70, sales_per_day=per_day, vol=vol, shock_day=40, shock=shock,\n                     noise=0.25, tails=4 if tails == \"heavy tails\" else 0,\n                     n_models=12, model_sd=0.35, seed=seed)\n\n# ---- baselines ----\ndef last_price(history, today):\n    p = history.price.iloc[-1]\n    return p, p / 1.6, p * 1.6\n\ndef rolling_median(history, today, days=7):\n    recent = history[history.day > history.day.max() - days]\n    y = np.log(recent.price)\n    c = y.median()\n    q = np.quantile(np.abs(y - c), 0.9)\n    return np.exp(c), np.exp(c - q), np.exp(c + q)\n\n# ---- YOUR pricer: edit this ----\ndef my_pricer(history, today):\n    \"\"\"Recent market level + each model's premium (shrunk), interval from recent errors.\"\"\"\n    y = np.log(history.price)\n    day_level = y.groupby(history.day).transform(\"median\")\n    resid = y - day_level                                # how far each sale was from its day\n    g = resid.groupby(history.model)\n    premium = g.sum() / (g.count() + 5)                  # shrink thin models toward 0\n    recent = history.day > history.day.max() - 7\n    level = (y - premium.reindex(history.model).to_numpy())[recent].median()\n    point = level + premium.reindex(today.model).fillna(0).to_numpy()\n    fitted = level + premium.reindex(history.model[recent]).to_numpy()\n    q = np.quantile(np.abs(y[recent] - fitted), 0.9)\n    return np.exp(point), np.exp(point - q), np.exp(point + q)\n\npricers = {\"last price\": last_price, \"rolling median\": rolling_median, \"my pricer\": my_pricer}\nprint(scoreboard(pricers, mk, start_day=10).to_string())\nprint(\"\\ntrue_mae: error against the true price (the one that matters). coverage: aim for 0.90.\")\n\npreds = walk_forward(my_pricer, mk, start_day=10)\ndaily = preds.assign(err=np.log(preds.point / preds.true_price)).groupby(\"day\").err.mean()\nfig, ax = plt.subplots(1, 2, figsize=(10, 3.6))\nax[0].plot(mk.groupby(\"day\").true_price.median(), \"k\", label=\"true market (median model)\")\nax[0].plot(mk.groupby(\"day\").price.median(), \".\", alpha=0.5, label=\"daily median sale\")\nax[0].set_ylabel(\"Gram\"); ax[0].legend(); ax[0].set_title(\"the market\")\nax[1].plot(daily, label=\"my pricer: avg log error vs truth\")\nax[1].axhline(0, color=\"k\", lw=1); ax[1].axvline(40, color=\"gray\", lw=1)\nax[1].legend(); ax[1].set_title(\"bias by day\")\nplt.show()\n",
+   "try": [
+    "With the defaults, compare `true_mae` across the three. Then set the shock to +0.5 and see who recovers fastest after day 40 (right panel).",
+    "Drop sales per day to 2. Which pricer suffers most? Try changing the shrinkage `+ 5` in my_pricer to `+ 1` and `+ 20`.",
+    "Coverage below 0.90 means your intervals are overconfident. Fix my_pricer's interval (hint: errors on *new* sales are larger than in-sample residuals).",
+    "Write a fourth pricer from scratch (exponentially weighted level? a Bayesian update?) and add it to `pricers`.",
+    "Change the seed a few times. A pricer that wins on one market and loses on another hasn't won."
+   ],
+   "notice": "This is the loop you'll use for real: write a pricer, test it walk-forward (each day sees only the past), and judge it on point error *and* interval coverage. In a simulation you also get `true_mae`, which separates \"learned the price\" from \"matched the noise\". A pricer that only wins in one market setting is fitted to that setting; the sliders are there to find where yours breaks.\n"
+  }
+ ],
  "glossary": {
   "sales": {
    "kind": "data",
@@ -2584,6 +2795,158 @@
   ".accumulate": {
    "kind": "method",
    "text": "`np.maximum.accumulate(x)` is the running maximum: the highest value so far at each point. Equity minus its running maximum is the drawdown."
+  },
+  "param": {
+   "kind": "function",
+   "text": "`param(name, default, lo, hi, step)` gives you a number **controlled by a slider** beside the output. The first run uses `default`; drag the slider and the code reruns with the new value. This is how you poke a phenomenon and watch it react."
+  },
+  "choose": {
+   "kind": "function",
+   "text": "`choose(name, default, options)` gives you one of `options`, picked from a **dropdown** beside the output. Changing it reruns the code."
+  },
+  "repeat": {
+   "kind": "function",
+   "text": "`repeat(trial, n)` runs the function `trial(rng)` **n times**, each with fresh random numbers from `rng`, and collects the results: an array if `trial` returns a number, a DataFrame (one row per run) if it returns a dict. Running an experiment many times shows what an algorithm does on average and how much it varies."
+  },
+  "simulate_market": {
+   "kind": "function",
+   "text": "`simulate_market(days, sales_per_day, vol, drift, noise, ...)` makes **a fake collection where you know the true price** of every sale. Returns a DataFrame with `day`, `ts`, `model`, `price` (what you'd see) and `true_price` (what you're trying to learn). Use it to test whether an algorithm recovers the truth before trusting it on real data."
+  },
+  "walk_forward": {
+   "kind": "function",
+   "text": "`walk_forward(pricer, sales)` tests a pricing function **the honest way**: each day, `pricer(history, today)` sees only earlier sales and must return `(point, lo, hi)` for today's sales. Returns one row per predicted sale."
+  },
+  "score": {
+   "kind": "function",
+   "text": "`score(preds)` grades `walk_forward` output: `log_mae` (typical miss, in log so 0.10 ≈ 10%), `coverage` (share of sales inside lo..hi), `width` (hi/lo) and, on simulated data, `true_mae` (miss against the true price)."
+  },
+  "scoreboard": {
+   "kind": "function",
+   "text": "`scoreboard({name: pricer, ...}, sales)` runs `walk_forward` and `score` for each pricer and returns a table, one row per pricer, so you can race them."
+  },
+  "enumerate": {
+   "kind": "builtin",
+   "text": "`enumerate(xs)` loops over `xs` and gives you a counter too: `for i, x in enumerate(xs)` gets `0, xs[0]`, then `1, xs[1]`, and so on."
+  },
+  "abs": {
+   "kind": "builtin",
+   "text": "`abs(x)`: the absolute value (distance from zero). `abs(-3)` is `3`."
+  },
+  "np.geomspace": {
+   "kind": "function",
+   "text": "`np.geomspace(a, b, n)`: n numbers from a to b spaced **evenly on a log scale** (each one a fixed multiple of the last), e.g. 1, 10, 100, 1000. Good for trying sizes or λ values across orders of magnitude."
+  },
+  "np.eye": {
+   "kind": "function",
+   "text": "`np.eye(k)`: the k×k **identity matrix** (1s on the diagonal, 0s elsewhere). In ridge, `lam * np.eye(k)` adds `lam` to each coefficient's diagonal entry, which shrinks the coefficients."
+  },
+  "np.linalg.solve": {
+   "kind": "function",
+   "text": "`np.linalg.solve(A, b)` finds the x with `A @ x = b`, i.e. solves a system of linear equations. Faster and more accurate than computing the inverse of A."
+  },
+  "np.argsort": {
+   "kind": "function",
+   "text": "`np.argsort(x)`: the **positions** that would sort `x`, smallest first. `np.argsort(d, axis=1)[:, :k]` gives, for each row, the positions of its k smallest distances (the k nearest neighbours)."
+  },
+  "np.concatenate": {
+   "kind": "function",
+   "text": "`np.concatenate([a, b, ...])` joins arrays end to end into one array."
+  },
+  "np.log1p": {
+   "kind": "function",
+   "text": "`np.log1p(x)` is `log(1 + x)`, computed accurately even when x is tiny."
+  },
+  "np.correlate": {
+   "kind": "function",
+   "text": "`np.correlate(x, x, \"full\")` correlates a series with shifted copies of itself. Divided by `x @ x`, it gives the **autocorrelation** at each lag: how similar the chain is to itself k steps later."
+  },
+  "stats": {
+   "kind": "library",
+   "text": "`scipy.stats`: probability distributions and statistical tests. Loaded with `from scipy import stats`."
+  },
+  "stats.t.ppf": {
+   "kind": "function",
+   "text": "`stats.t.ppf(q, df)`: the value a t-distributed number with `df` degrees of freedom falls below with probability `q`. `stats.t.ppf(0.95, n - 1)` is the multiplier for a 90% two-sided interval from n data points (close to 1.645 for large n, bigger for small n)."
+  },
+  "plt.xscale": {
+   "kind": "function",
+   "text": "`plt.xscale(\"log\")`: put the x-axis on a log scale, so 1, 10, 100 are evenly spaced."
+  },
+  ".set_xscale": {
+   "kind": "method",
+   "text": "`ax.set_xscale(\"log\")`: log scale on this panel's x-axis."
+  },
+  ".set_yscale": {
+   "kind": "method",
+   "text": "`ax.set_yscale(\"log\")`: log scale on this panel's y-axis, so equal percentage moves look equal."
+  },
+  ".loglog": {
+   "kind": "method",
+   "text": "`ax.loglog(x, y)`: a line plot with **both axes on a log scale**. A power law like 1/√n shows up as a straight line."
+  },
+  "plt.ylim": {
+   "kind": "function",
+   "text": "`plt.ylim(lo, hi)`: set the y-axis range. `None` for one end means 'automatic'."
+  },
+  ".set_xlim": {
+   "kind": "method",
+   "text": "`ax.set_xlim(lo, hi)`: set the x-axis range of this panel."
+  },
+  ".set_xlabel": {
+   "kind": "method",
+   "text": "`ax.set_xlabel(text)`: label this panel's x-axis."
+  },
+  "plt.fill_between": {
+   "kind": "function",
+   "text": "`plt.fill_between(x, lo, hi)`: shade the area between two curves, used here for an uncertainty band."
+  },
+  ".annotate": {
+   "kind": "method",
+   "text": "`ax.annotate(\"\", end, start, arrowprops=...)` draws an arrow from `start` to `end` (both (x, y) points)."
+  },
+  ".exponential": {
+   "kind": "method",
+   "text": "`rng.exponential(scale, n)`: random **waiting times** with average `scale`. If something happens at rate r per day, the wait until it happens is `rng.exponential(1 / r)` days."
+  },
+  ".geometric": {
+   "kind": "method",
+   "text": "`rng.geometric(p, n)`: random counts of tries until the first success at chance p per try. Mostly small numbers with an occasional big one, like sales per backdrop."
+  },
+  ".rolling": {
+   "kind": "method",
+   "text": "`s.rolling(5).mean()`: a **moving average** over the last 5 values. `min_periods=1` lets the first few values average over fewer."
+  },
+  ".idxmin": {
+   "kind": "method",
+   "text": "`s.idxmin()`: the **label (index) of the smallest value**, not the value itself. `R.loc[R[col].idxmin()]` gets the whole row where `col` is smallest."
+  },
+  ".total_seconds": {
+   "kind": "method",
+   "text": "`.dt.total_seconds()`: turn time differences into plain numbers of seconds."
+  },
+  ".transform": {
+   "kind": "method",
+   "text": "`y.groupby(g).transform(\"median\")`: compute each group's median and put it back **on every row** of that group, so the result lines up with `y`."
+  },
+  ".count": {
+   "kind": "method",
+   "text": "`.count()`: how many (non-missing) values. After `groupby`, the count per group."
+  },
+  ".reindex": {
+   "kind": "method",
+   "text": "`premium.reindex(names)`: look up `premium` at each label in `names`, in that order, with NaN where a label is missing. Here: each sale's model premium."
+  },
+  ".to_string": {
+   "kind": "method",
+   "text": "`.to_string()`: the whole table or series as text, without pandas cutting rows out of the middle."
+  },
+  ".any": {
+   "kind": "method",
+   "text": "`.any()`: true if at least one value is true."
+  },
+  ".ppf": {
+   "kind": "method",
+   "text": "`.ppf(q)`: the **quantile function** of a distribution: the value it falls below with probability q."
   }
  }
 }

@@ -3,7 +3,7 @@
 // the lines where they are defined. Line numbers offer to ask the tutor about that line.
 import { render } from "./md.js";
 
-const LIBS = new Set(["np", "pd", "plt", "scipy", "sklearn", "statistics"]);
+const LIBS = new Set(["np", "pd", "plt", "scipy", "sklearn", "statistics", "stats"]);
 const KEYWORDS = new Set(["for", "in", "if", "elif", "else", "def", "return", "lambda", "import", "from", "as",
   "None", "True", "False", "is", "not", "and", "or", "continue", "break", "pass", "while", "with", "try", "except",
   "class", "yield", "global", "assert", "del", "raise", "finally", "nonlocal"]);

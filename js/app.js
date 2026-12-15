@@ -79,14 +79,21 @@ function nav(active) {
 // ---------------- router ----------------
 function route() {
   const h = location.hash.replace(/^#\/?/, "");
-  const [view, arg] = h.split("/");
+  const [view, arg, arg2] = h.split("/");
   window.scrollTo(0, 0);
   tutor.setContext(null, null);
+  main.classList.remove("wide");
   if (view === "m" && moduleById[arg]) return viewModule(moduleById[arg]);
   if (view === "s" && skillById[arg]) return viewSkill(skillById[arg]);
   if (view === "review") return viewReview();
   if (view === "test" && moduleById[arg]) return viewSelfTest(moduleById[arg]);
-  if (view === "sandbox") return viewSandbox();
+  if (view === "sandbox") { migrateSandbox(); location.replace("#/lab/my/scratch"); return; }
+  if (view === "lab" && arg === "my" && arg2) return viewLabFile(arg2);
+  if (view === "lab" && arg) {
+    const e = C.experiments.find((x) => x.id === arg);
+    if (e) return viewExperiment(e);
+  }
+  if (view === "lab") return viewLabIndex();
   if (view === "data") return viewData();
   if (view === "start") return viewStart();
   return viewHome();
@@ -318,6 +325,8 @@ function viewSkill(s) {
         <details id="soldetails" hidden><summary>Solution</summary><div id="solx"></div>
           ${lab.debrief ? `<div class="lesson">${render(lab.debrief)}</div>` : ""}</details>
       </div>` : ""}
+    ${C.experiments.filter((e) => e.skill === s.id).map((e) => `<div class="card wb-link"><h3>Workbench</h3>
+      <p><a href="#/lab/${esc(e.id)}">${esc(e.title)}</a>: ${esc(e.question)}</p></div>`).join("")}
     <h2>Notes</h2>
     <p class="muted">Write what you learned in two or three sentences, in your own words.</p>
     <textarea id="notes" rows="3">${esc(store.get().notes[s.id] || "")}</textarea>
@@ -463,31 +472,258 @@ async function viewSelfTest(m) {
   }
 }
 
-// ---------------- sandbox ----------------
-function viewSandbox() {
-  setTitle("Sandbox");
-  nav("sandbox");
-  py.warm();
-  const saved = localStorage.getItem("giftcourse.sandbox") || C.sandbox_starter;
-  main.innerHTML = `<h1>Sandbox</h1>
-    <p class="muted">Free Python with <code>sales</code>, <code>listings</code>${store.get().dataset === "sample" ? ", <code>truth</code>" : ""}, <code>np</code>, <code>pd</code>, <code>plt</code> and <code>FEE</code> loaded. Variables persist between runs; reload the page to clear them. Data: <strong>${store.get().dataset === "sample" ? "synthetic sample" : "your data"}</strong> (<a href="#/data">change</a>). scipy, scikit-learn and statsmodels load when you import them.</p>
-    <textarea class="code" id="code" spellcheck="false">${esc(saved)}</textarea>
-    <div id="xview" hidden></div>
-    <div class="row"><button class="primary" id="run">Run</button><span class="muted">Ctrl/⌘ + Enter</span>
-      <button class="ghost" id="explain">Explain code</button>
-      <button class="ghost" id="clear">Reset to example</button></div>
-    <div class="out" id="out"></div>`;
-  const code = $("#code");
-  const go = async () => { $("#run").disabled = true; await runInto($("#out"), code.value, { persistent: true }); $("#run").disabled = false; };
-  editor(code, go);
-  code.addEventListener("input", () => localStorage.setItem("giftcourse.sandbox", code.value));
-  $("#run").addEventListener("click", go);
-  explainToggle(code);
-  tutor.setContext("sandbox", () => {
-    const out = $("#out")?.innerText.trim();
-    return `Page: free Python sandbox (not tied to one lesson). Variables persist between runs.\nData: ${store.get().dataset === "sample" ? "synthetic sample market (truth available as \`truth\`)" : "the student's own data"}.\nVariables: sales, listings, np, pd, plt, FEE = 0.02.\nCourse modules: ${C.modules.map((x) => `${x.num} ${x.title}`).join("; ")}.\n\nStudent's code:\n\`\`\`python\n${code.value}\n\`\`\`\n\n${out ? "Last output (truncated):\n" + out.slice(-2500) : "Not run yet."}`;
+// ---------------- workbench ----------------
+// A place to build and poke algorithms. Experiments (content/<course>/workbench/*.yaml) are
+// ready-made phenomena tied to lessons; "my algorithms" are your own files. Code calls
+// param()/choose() (py/labkit.py) to get sliders; moving one reruns the code.
+const NEW_FILE = `# Your algorithm. Helpers: param(), choose(), simulate_market(), repeat(), walk_forward(), score().
+# Click "Explain code" and then any name to see what it does.
+spd = param("sales per day", 10, 1, 100)
+vol = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
+mk = simulate_market(days=60, sales_per_day=spd, vol=vol, seed=1)
+
+def my_pricer(history, today):
+    """Predict today's sales from earlier ones: return (point, lo, hi) in Gram."""
+    recent = np.log(history.price.tail(30))
+    c = recent.median()
+    q = np.quantile(np.abs(recent - c), 0.9)
+    return np.exp(c), np.exp(c - q), np.exp(c + q)
+
+print(pd.Series(score(walk_forward(my_pricer, mk))).round(3).to_string())
+`;
+
+function labState() {
+  const st = store.get();
+  st.lab ||= {};
+  st.lab.files ||= {};
+  st.lab.exp ||= {};
+  return st.lab;
+}
+
+function migrateSandbox() {
+  const lab = labState();
+  if (lab.files.scratch) return;
+  const old = localStorage.getItem("giftcourse.sandbox");
+  store.save(() => {
+    lab.files.scratch = { name: "Scratch (the old Sandbox)", code: old || C.sandbox_starter, values: {}, updated: new Date().toISOString() };
   });
-  $("#clear").addEventListener("click", () => { code.value = C.sandbox_starter; localStorage.removeItem("giftcourse.sandbox"); code.dispatchEvent(new Event("input")); });
+}
+
+function viewLabIndex() {
+  setTitle("Workbench");
+  nav("lab");
+  migrateSandbox();
+  const lab = labState();
+  const files = Object.entries(lab.files).sort((a, b) => (b[1].updated || "").localeCompare(a[1].updated || ""));
+  const byModule = {};
+  for (const e of C.experiments) {
+    const m = e.skill ? skillById[e.skill]?.module : null;
+    (byModule[m || "other"] ||= []).push(e);
+  }
+  main.innerHTML = `<h1>Workbench</h1>
+    <p>Build an algorithm, run it on a market where you know the truth, and move the sliders to see how it behaves. Each experiment below is a phenomenon from a lesson, with the code open for you to change. Predict first, then poke it until the lesson's claim feels obvious.</p>
+    <p class="muted">Helpers in every run: <code>param()</code> and <code>choose()</code> make sliders and dropdowns, <code>simulate_market()</code> makes fake data with known true prices, <code>repeat()</code> runs an experiment many times, <code>walk_forward()</code>, <code>score()</code> and <code>scoreboard()</code> test a pricer on days it hasn't seen. Plus <code>np</code>, <code>pd</code>, <code>plt</code>, and the course data <code>sales</code>, <code>listings</code>.</p>
+    <h2>My algorithms</h2>
+    <div class="labfiles">${files.map(([id, f]) => `<a class="module" href="#/lab/my/${esc(id)}"><div class="mbody"><strong>${esc(f.name)}</strong>
+        <div class="muted small">${f.updated ? "edited " + esc(f.updated.slice(0, 16).replace("T", " ")) : ""}</div></div></a>`).join("")}</div>
+    <div class="row"><button class="primary" id="newfile">New algorithm</button></div>
+    <h2>Experiments</h2>
+    ${C.modules.filter((m) => byModule[m.id]).map((m) => `<h3 class="wbmod">Module ${esc(m.num)}: ${esc(m.title)}</h3>
+      <div class="modules">${byModule[m.id].map((e) => {
+        const ran = lab.exp[e.id]?.ran;
+        return `<a class="module" href="#/lab/${esc(e.id)}"><div class="mbody"><strong>${esc(e.title)}</strong>${ran ? ' <span class="good small">✓ explored</span>' : ""}
+          <div class="muted small">${esc(e.question)}</div></div></a>`;
+      }).join("")}</div>`).join("")}`;
+  $("#newfile").addEventListener("click", () => {
+    const id = "f" + Date.now().toString(36);
+    store.save(() => { lab.files[id] = { name: "Untitled algorithm", code: NEW_FILE, values: {}, updated: new Date().toISOString() }; });
+    location.hash = `#/lab/my/${id}`;
+  });
+}
+
+// Shared page body for an experiment or one of your files.
+function labPage({ code0, saved, onCode, onValues, onRan, tutorKey, tutorIntro, gate }) {
+  py.warm();
+  const code = $("#code");
+  const controls = $("#controls");
+  const out = $("#out");
+  let values = { ...(saved.values || {}) };
+  let specsKey = "";
+  let running = false;
+  let pending = false;
+
+  const drawControls = (specs) => {
+    const key = JSON.stringify(specs);
+    if (key === specsKey) return;
+    specsKey = key;
+    for (const name of Object.keys(values)) if (!specs.some((sp) => sp.name === name)) delete values[name];
+    if (!specs.length) {
+      controls.innerHTML = `<p class="muted small">No sliders. Add one with <code>x = param("name", default, lo, hi)</code>.</p>`;
+      return;
+    }
+    controls.innerHTML = specs.map((sp, i) => {
+      const v = values[sp.name] ?? sp.default;
+      if (sp.kind === "choice") {
+        return `<label class="ctl"><span>${esc(sp.label)}</span>
+          <select data-i="${i}">${sp.options.map((o) => `<option ${String(o) === String(v) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
+      }
+      return `<label class="ctl"><span>${esc(sp.label)} <output>${fmt(v, sp.step)}</output></span>
+        <input type="range" data-i="${i}" min="${sp.lo}" max="${sp.hi}" step="${sp.step}" value="${v}"></label>`;
+    }).join("") + `<button class="ghost small" id="resetvals">Reset sliders</button>`;
+    controls.querySelectorAll("[data-i]").forEach((el) => {
+      const sp = specs[+el.dataset.i];
+      el.addEventListener("input", () => {
+        values[sp.name] = sp.kind === "choice" ? el.value : +el.value;
+        if (sp.kind === "range") el.parentElement.querySelector("output").textContent = fmt(+el.value, sp.step);
+        onValues(values);
+        schedule();
+      });
+    });
+    $("#resetvals").addEventListener("click", () => { values = {}; onValues(values); specsKey = ""; drawControls(specs); go(); });
+  };
+
+  let timer = null;
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(go, 120); };
+
+  const go = async () => {
+    if (gate && !gate()) return;
+    if (running) { pending = true; return; }
+    running = true;
+    $("#run").disabled = true;
+    out.classList.add("stale");
+    if (!out.childNodes.length) out.innerHTML = `<p class="muted">Running… (the first run starts Python, which takes a few seconds)</p>`;
+    const tmp = document.createElement("div");
+    const res = await runInto(tmp, code.value, { params: values });
+    out.replaceChildren(...tmp.childNodes);
+    out.classList.remove("stale");
+    if (res.specs) drawControls(res.specs);
+    if (!res.error) onRan?.();
+    running = false;
+    $("#run").disabled = false;
+    if (pending) { pending = false; go(); }
+  };
+
+  editor(code, go);
+  code.addEventListener("input", () => onCode(code.value));
+  $("#run").addEventListener("click", go);
+  $("#resetcode").addEventListener("click", () => {
+    if (code.value !== code0 && !confirm("Replace your edits with the original code?")) return;
+    code.value = code0;
+    code.dispatchEvent(new Event("input"));
+  });
+  $("#download").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([code.value], { type: "text/x-python" }));
+    a.download = (tutorKey.split("/").pop() || "algorithm") + ".py";
+    a.click();
+  });
+  explainToggle(code);
+  tutor.setContext(tutorKey, () => {
+    const o = out.innerText.trim();
+    const vals = Object.entries(values).map(([k, v]) => `${k} = ${v}`).join(", ");
+    return `${tutorIntro()}\n\nHelpers available (py/labkit.py): param(name, default, lo, hi, step) makes a slider; choose(name, default, options) a dropdown; simulate_market(days, sales_per_day, vol, drift, noise, tails, n_models, model_sd, shock_day, shock, base, seed) returns fake sales with columns day, ts, model, price, true_price, true_log; repeat(trial, n) runs trial(rng) n times; walk_forward(pricer, sales) tests pricer(history, today) -> (point, lo, hi); score(preds) and scoreboard({name: pricer}, sales) grade it. Also np, pd, plt, and the course data sales, listings.\nSlider values right now: ${vals || "defaults"}.\n\nStudent's code:\n\`\`\`python\n${code.value}\n\`\`\`\n\n${o ? "Last output (truncated):\n" + o.slice(-2500) : "Not run yet."}`;
+  });
+  return { go };
+}
+
+function fmt(v, step) {
+  const d = String(step).includes(".") ? String(step).split(".")[1].length : 0;
+  return Number(v).toFixed(Math.min(d, 4));
+}
+
+const LAB_BODY = (extraButtons = "") => `
+  <div class="wb">
+    <div class="wb-code">
+      <textarea class="code" id="code" spellcheck="false"></textarea>
+      <div id="xview" hidden></div>
+      <div class="row"><button class="primary" id="run">Run</button><span class="muted">Ctrl/⌘ + Enter</span>
+        <button class="ghost" id="explain">Explain code</button>
+        <button class="ghost" id="resetcode">Reset code</button>
+        <button class="ghost" id="download">Download .py</button>${extraButtons}</div>
+    </div>
+    <div class="wb-side">
+      <div class="controls" id="controls"><p class="muted small">Run the code to get its sliders.</p></div>
+      <div class="out" id="out"></div>
+    </div>
+  </div>`;
+
+function viewExperiment(e) {
+  setTitle(e.title);
+  nav("lab");
+  const lab = labState();
+  const saved = lab.exp[e.id] || {};
+  const s = e.skill ? skillById[e.skill] : null;
+  const m = s ? moduleById[s.module] : null;
+  const predKey = "exp:" + e.id;
+  main.classList.add("wide");
+  main.innerHTML = `
+    <p class="crumbs"><a href="#/lab">Workbench</a>${m ? ` › Module ${esc(m.num)}` : ""} › ${esc(e.title)}</p>
+    <h1>${esc(e.title)}</h1>
+    <p class="question">${inline(e.question)}</p>
+    ${s ? `<p class="muted small">Goes with lesson <a href="#/s/${s.id}">${esc(s.title)}</a></p>` : ""}
+    <label class="predict"><strong>Predict first.</strong> ${inline(e.predict)}
+      <textarea rows="2" id="predict" placeholder="Write your guess before you run anything.">${esc(store.get().predictions[predKey] || "")}</textarea></label>
+    <div id="gate"></div>
+    ${LAB_BODY(`<button class="ghost" id="fork">Copy to my algorithms</button>`)}
+    ${e.try?.length ? `<h2>Try this</h2><ol class="try">${e.try.map((t) => `<li>${inline(t)}</li>`).join("")}</ol>` : ""}
+    ${e.notice ? `<details id="notice" ${saved.ran ? "" : "hidden"}><summary>What's going on</summary><div class="lesson">${render(e.notice)}</div></details>` : ""}`;
+  const code = $("#code");
+  code.value = saved.code ?? e.code;
+  const pred = $("#predict");
+  pred.addEventListener("input", () => store.save((x) => { x.predictions[predKey] = pred.value; }));
+  const save = (patch) => store.save(() => { lab.exp[e.id] = { ...(lab.exp[e.id] || {}), ...patch }; });
+  labPage({
+    code0: e.code,
+    saved,
+    onCode: (c) => save({ code: c === e.code ? undefined : c }),
+    onValues: (v) => save({ values: { ...v } }),
+    onRan: () => { save({ ran: true }); const n = $("#notice"); if (n) n.hidden = false; },
+    tutorKey: "lab/" + e.id,
+    tutorIntro: () => `Page: Workbench experiment "${e.title}" (an interactive simulation tied to the lesson ${s ? `"${s.title}"` : "(none)"}).\nQuestion: ${e.question}\nPrediction prompt: ${e.predict}\nStudent's prediction: ${pred.value.trim() || "(none yet)"}\nThings to try listed on the page:\n${(e.try || []).map((t) => "- " + t).join("\n")}\nExplanation (shown to the student after the first run): ${e.notice || ""}`,
+    gate: () => {
+      if (pred.value.trim().length >= 3) { $("#gate").innerHTML = ""; return true; }
+      $("#gate").innerHTML = `<p class="warn">Write a prediction first. Guessing before you look is what makes the result stick.</p>`;
+      pred.focus();
+      return false;
+    },
+  });
+  $("#fork").addEventListener("click", () => {
+    const id = "f" + Date.now().toString(36);
+    store.save(() => { lab.files[id] = { name: e.title, code: code.value, values: { ...(lab.exp[e.id]?.values || {}) }, updated: new Date().toISOString() }; });
+    location.hash = `#/lab/my/${id}`;
+  });
+}
+
+function viewLabFile(id) {
+  migrateSandbox();
+  const lab = labState();
+  const f = lab.files[id];
+  if (!f) { location.hash = "#/lab"; return; }
+  setTitle(f.name);
+  nav("lab");
+  main.classList.add("wide");
+  main.innerHTML = `
+    <p class="crumbs"><a href="#/lab">Workbench</a> › My algorithms</p>
+    <input type="text" id="fname" class="fname" value="${esc(f.name)}" aria-label="Name">
+    <p class="muted small">Saved in this browser as you type (and in Data → Export progress). Each run starts fresh, so the sliders always give the same answer for the same settings. Data: <strong>${store.get().dataset === "sample" ? "synthetic sample" : "your data"}</strong> (<a href="#/data">change</a>).</p>
+    ${LAB_BODY(`<button class="ghost" id="delfile">Delete</button>`)}`;
+  const code = $("#code");
+  code.value = f.code;
+  const touch = (patch) => store.save(() => { Object.assign(lab.files[id], patch, { updated: new Date().toISOString() }); });
+  $("#fname").addEventListener("input", (ev) => { touch({ name: ev.target.value || "Untitled algorithm" }); setTitle(ev.target.value); });
+  labPage({
+    code0: id === "scratch" ? C.sandbox_starter : NEW_FILE,
+    saved: f,
+    onCode: (c) => touch({ code: c }),
+    onValues: (v) => touch({ values: { ...v } }),
+    tutorKey: "lab/my/" + id,
+    tutorIntro: () => `Page: the student's own algorithm in the Workbench, named "${f.name}". Not tied to one lesson.\nData loaded: ${store.get().dataset === "sample" ? "synthetic sample market (truth available as `truth`)" : "the student's own data"}.\nCourse modules: ${C.modules.map((x) => `${x.num} ${x.title}`).join("; ")}.`,
+  });
+  $("#delfile").addEventListener("click", () => {
+    if (!confirm(`Delete "${f.name}"? This can't be undone.`)) return;
+    store.save(() => { delete lab.files[id]; });
+    location.hash = "#/lab";
+  });
 }
 
 // ---------------- data ----------------

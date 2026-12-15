@@ -1,0 +1,42 @@
+id: best-of-many
+title: The best of many worthless strategies
+skill: m8-multiple-testing
+question: >-
+  You backtest many strategy variants that all have zero real edge and keep the best. How good does the winner look, and how good is it next month?
+predict: >-
+  The best of 200 zero-edge strategies, over 90 days: will its annualised Sharpe ratio look like 0, 1, or above 2?
+code: |
+  N = param("strategies tried", 200, 1, 2000)
+  days = param("days of backtest", 90, 20, 365)
+
+  rng = np.random.default_rng(9)
+  r = rng.normal(0, 0.02, (N, days))           # daily returns: pure noise, no edge
+  sharpe = r.mean(1) / r.std(1) * np.sqrt(365)
+  best = sharpe.argmax()
+  future = np.random.default_rng(101).normal(0, 0.02, days)   # the winner's next period: still no edge
+  sr_future = future.mean() / future.std() * np.sqrt(365)
+
+  expected_max = np.sqrt(2 * np.log(max(N, 2))) * np.sqrt(365 / days)
+  print(f"best in-sample Sharpe: {sharpe[best]:.2f} (rough theory for the max of noise: {expected_max:.2f})")
+  print(f"the same strategy afterwards: {sr_future:.2f} (pure noise: ±{np.sqrt(365 / days):.1f} either way is normal)")
+  print(f"strategies with Sharpe > 1: {(sharpe > 1).sum()} of {N}")
+
+  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+  ax[0].hist(sharpe, bins=50)
+  ax[0].axvline(sharpe[best], color="C3", label="the one you'd pick")
+  ax[0].set_title("in-sample Sharpe of all strategies"); ax[0].legend()
+  ax[1].plot(np.cumsum(r[best]), label="backtest")
+  ax[1].plot(days + np.arange(days), r[best].sum() + np.cumsum(future), label="after you go live")
+  ax[1].axvline(days, color="gray", lw=1); ax[1].legend(); ax[1].set_title("winner's cumulative return")
+  plt.show()
+try:
+  - >-
+    Set N = 1. The Sharpe is honest noise around 0.
+  - >-
+    Raise N to 2000. The winner looks great, purely from luck. It does nothing after you go live.
+  - >-
+    Lengthen the backtest to 365 days. The best Sharpe falls a lot: longer tests make luck harder.
+  - >-
+    Give one strategy a real edge (add `r[0] += 0.002`) and see whether it still wins against 2000 lucky ones.
+notice: |
+  The maximum of N noisy Sharpe ratios grows like $\sqrt{2\ln N}$, so trying enough variants guarantees an impressive winner with no edge at all. Count every variant you tried, then judge the winner against what the best of that many duds would score (the deflated Sharpe ratio), or test it on data it has never seen.

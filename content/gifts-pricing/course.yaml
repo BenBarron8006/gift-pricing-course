@@ -18,10 +18,12 @@ start_here: |
   1. **Read the lesson.** Intuition first, then the formula, then a worked example on gift prices.
   2. **Check yourself.** A few questions right away. Wrong answers that come from a known mistake get a specific explanation, not just "wrong".
   3. **Lab.** Write a prediction *before* you run anything, then run Python in the browser. Labs run on a **synthetic market** whose true prices are known, so the checks can tell you whether your method actually recovered the truth. That's the sandbox half.
+  Alongside the lessons, the **Workbench** has interactive experiments (one per key idea) and room for your own algorithms: code you can edit, sliders that rerun it, and a fake market where you know the true price.
+
   4. **Notes.** Two or three sentences in your own words.
   5. **Mark done.** The skill's questions join the **Review** queue and come back after 1, 2, 4, 8 and 16 days. Misses come back tomorrow.
 
-  The real-life half is the **milestone** on each module page: the same method on your own logged gift data. Import your logger's CSVs on the **Data** page and every lab and the sandbox switch to your data (checks that need the known truth are skipped on real data, because real data has no answer key).
+  The real-life half is the **milestone** on each module page: the same method on your own logged gift data. Import your logger's CSVs on the **Data** page and every lab and the Workbench's `sales`/`listings` switch to your data (checks that need the known truth are skipped on real data, because real data has no answer key).
 
   **Rules from the course doc:**
 

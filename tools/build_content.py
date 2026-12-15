@@ -9,6 +9,8 @@ Layout (follows StudyQuest D5 section 4: one folder per skill):
       items.yaml      check questions; answer specs and misconceptions inline
       lab.yaml        predict prompt, starter, check, solution, debrief (optional)
       generator.js    seeded question generators referenced from items.yaml (optional)
+  content/<course>/workbench/NN-<id>.yaml  Workbench experiments: id, title, skill, question,
+                                            predict, code (uses param()/choose()), try, notice
 
 Run:  python tools/build_content.py [course-id]
 """
@@ -104,6 +106,19 @@ def main():
                     fail(f"{sid}: prereq {p} must come earlier in the course")
             skills[sid] = meta
     course["skills"] = skills
+    exps, seen_exp = [], set()
+    for ep in sorted((cdir / "workbench").glob("*.yaml")):
+        e = load_yaml(ep)
+        for k in ("id", "title", "question", "predict", "code"):
+            if not e.get(k):
+                fail(f"workbench/{ep.name}: missing {k}")
+        if e["id"] in seen_exp:
+            fail(f"workbench/{ep.name}: duplicate id {e['id']}")
+        if e.get("skill") and e["skill"] not in skills:
+            fail(f"workbench/{ep.name}: unknown skill {e['skill']}")
+        seen_exp.add(e["id"])
+        exps.append(e)
+    course["experiments"] = exps
     gloss = load_yaml(ROOT / "content" / "glossary.yaml")
     for k, v in gloss.items():
         if v.get("kind") not in ("syntax", "builtin", "library", "function", "method", "data") or not v.get("text"):
@@ -113,7 +128,7 @@ def main():
     out.write_text(json.dumps(course, ensure_ascii=False, indent=1), encoding="utf-8")
     n_items = sum(len(s["items"]) for s in skills.values())
     n_labs = sum(1 for s in skills.values() if "lab" in s)
-    print(f"OK: {len(course['modules'])} modules, {len(skills)} skills, {n_items} items, {n_labs} labs, {len(gloss)} glossary terms -> {out.relative_to(ROOT)}")
+    print(f"OK: {len(course['modules'])} modules, {len(skills)} skills, {n_items} items, {n_labs} labs, {len(exps)} experiments, {len(gloss)} glossary terms -> {out.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
