@@ -1,0 +1,57 @@
+id: metropolis
+title: Tuning a Metropolis sampler
+skill: m4-mcmc
+question: >-
+  Metropolis wanders around the posterior, accepting or rejecting proposed steps. How does the step size change what you get?
+predict: >-
+  Will a tiny step size (0.01) give a good picture of the posterior after 3000 steps? What about a huge one (5)?
+code: |
+  step = param("proposal step size", 0.3, 0.01, 5.0, 0.01)
+  start = param("starting value (log Gram)", 3.0, 0.0, 6.0, 0.1)
+  n_steps = 3000
+
+  # Data: 8 sales of a thin gift. Heavy-tailed likelihood, so no formula for the posterior.
+  y = np.log([18.5, 22.0, 19.1, 40.0, 20.7, 17.9, 21.3, 23.4])
+  def log_post(mu):
+      prior = -0.5 * ((mu - np.log(25)) / 1.0) ** 2              # prior: around 25 Gram, wide
+      like = np.sum(-2.5 * np.log1p(((y - mu) / 0.2) ** 2 / 4))  # t(4) likelihood, scale 0.2
+      return prior + like
+
+  rng = np.random.default_rng(8)
+  chain = np.empty(n_steps)
+  mu, lp, accepted = start, log_post(start), 0
+  for i in range(n_steps):
+      prop = mu + rng.normal(0, step)
+      lp_prop = log_post(prop)
+      if np.log(rng.random()) < lp_prop - lp:      # accept with prob min(1, ratio)
+          mu, lp, accepted = prop, lp_prop, accepted + 1
+      chain[i] = mu
+
+  # Effective sample size: how many independent draws the chain is worth.
+  x = chain[500:] - chain[500:].mean()
+  ac = np.correlate(x, x, "full")[len(x) - 1:] / (x @ x)
+  cut = np.argmax(ac < 0.05) if (ac < 0.05).any() else len(ac)
+  ess = len(x) / (1 + 2 * ac[1:cut].sum())
+  print(f"acceptance rate {accepted / n_steps:.0%}, effective samples ≈ {ess:.0f} of {len(x)}")
+  print(f"posterior median ≈ {np.exp(np.median(chain[500:])):.1f} Gram")
+
+  grid = np.linspace(2, 4, 400)
+  dens = np.exp([log_post(g) for g in grid]); dens /= dens.sum() * (grid[1] - grid[0])
+  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+  ax[0].plot(chain, lw=0.6); ax[0].axvline(500, color="gray", lw=1)
+  ax[0].set_title("trace (grey line: end of burn-in)"); ax[0].set_xlabel("step")
+  ax[1].hist(chain[500:], bins=60, density=True, alpha=0.6, label="chain")
+  ax[1].plot(grid, dens, "k", label="exact (grid)")
+  ax[1].set_xlim(2.6, 3.6); ax[1].legend(); ax[1].set_title("posterior of log price")
+  plt.show()
+try:
+  - >-
+    Step 0.01: almost every step is accepted but the chain crawls; the trace looks like a slow drift and ESS is tiny.
+  - >-
+    Step 5: almost every proposal is rejected; the trace is flat with rare jumps.
+  - >-
+    Find the step with the most effective samples. Its acceptance rate should be around 40–50% for one parameter.
+  - >-
+    Start at 0.5 with a small step. How much of the chain is wasted climbing to the posterior? That's why you drop a burn-in.
+notice: |
+  Metropolis always converges eventually, but "eventually" depends on the step. Too small and it explores by a random walk of tiny steps; too large and it's stuck rejecting. Judge a run by its effective sample size and trace plot, not by the number of steps. PyMC tunes this for you, which is why you use it for real models.

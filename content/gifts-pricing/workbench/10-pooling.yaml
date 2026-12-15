@@ -1,0 +1,55 @@
+id: pooling
+title: Partial pooling, one backdrop at a time
+skill: m4-partial-pooling
+question: >-
+  Thirty backdrops, some with 40 sales and some with 1. Should you use each backdrop's own average, the overall average, or something in between?
+predict: >-
+  For a backdrop with 2 sales, which estimate is usually closest to its true premium: its own average, zero (the overall average), or a blend?
+code: |
+  tau_true = param("true spread of backdrop premiums τ", 0.15, 0.0, 0.6, 0.01)
+  tau = param("τ you assume", 0.15, 0.01, 1.0, 0.01)
+  sigma = 0.3      # sale-to-sale noise (log)
+  J = 30
+
+  rng = np.random.default_rng(6)
+  effect = rng.normal(0, tau_true, J)                    # true premium of each backdrop
+  n = np.clip(rng.geometric(0.08, J), 1, 60)             # sales per backdrop: mostly few
+  ybar = effect + rng.normal(0, sigma / np.sqrt(n))      # each backdrop's own average
+
+  no_pool = ybar
+  full_pool = np.zeros(J)
+  w = n / (n + sigma**2 / tau**2)        # weight on a backdrop's own data: more sales, more weight
+  partial = w * ybar
+
+  err = lambda est: np.mean(np.abs(est - effect))
+  print(f"mean abs error vs the true premium (log):")
+  print(f"  own average only  {err(no_pool):.3f}")
+  print(f"  overall average   {err(full_pool):.3f}")
+  print(f"  partial pooling   {err(partial):.3f}")
+  print(f"pseudo-sales of prior = σ²/τ² = {sigma**2 / tau**2:.1f}")
+
+  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+  for j in range(J):
+      ax[0].annotate("", (n[j], partial[j]), (n[j], ybar[j]), arrowprops=dict(arrowstyle="->", color="C0", alpha=0.6))
+  ax[0].scatter(n, effect, color="k", s=12, label="truth", zorder=3)
+  ax[0].set_xscale("log"); ax[0].set_xlabel("sales of that backdrop")
+  ax[0].set_title("own average → pooled estimate"); ax[0].legend()
+  taus = np.geomspace(0.01, 1, 40)
+  ax[1].plot(taus, [err(n / (n + sigma**2 / t**2) * ybar) for t in taus])
+  ax[1].axvline(tau, color="gray", lw=1)
+  if tau_true > 0:
+      ax[1].axvline(tau_true, color="k", ls="--", lw=1, label="true τ")
+      ax[1].legend()
+  ax[1].set_xscale("log"); ax[1].set_xlabel("τ you assume"); ax[1].set_title("error vs your τ")
+  plt.show()
+try:
+  - >-
+    Long arrows on the left, short on the right: backdrops with few sales get pulled hard toward 0, well-sold ones barely move.
+  - >-
+    Set the true τ to 0 (backdrops don't matter). Full pooling wins, and partial pooling gets close if you assume a small τ.
+  - >-
+    Set the true τ to 0.5 and leave your τ at 0.15. You're now over-shrinking, and partial pooling loses to the backdrops' own averages. Set your τ to 0.5 too and it wins again.
+  - >-
+    The right panel is lowest near the true τ. Module 4.3 estimates τ from the data instead of guessing.
+notice: |
+  Partial pooling gives each backdrop weight $n/(n + \sigma^2/\tau^2)$ on its own data: the prior is worth $\sigma^2/\tau^2$ pseudo-sales. With τ near the truth it beats both extremes. With τ far too small it over-shrinks real differences, which is why 4.3 learns τ from the data instead of guessing. For thin gifts this is the single most useful idea in the course.

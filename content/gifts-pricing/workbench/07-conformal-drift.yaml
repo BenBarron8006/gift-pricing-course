@@ -1,0 +1,55 @@
+id: conformal-drift
+title: Conformal coverage when the market moves
+skill: m2-conformal
+question: >-
+  Split conformal guarantees 90% coverage if the future looks like the past. How fast does that break when prices drift, and does refitting fix it?
+predict: >-
+  With prices drifting 1% a day, what coverage does a fit-once 90% interval have a month later?
+code: |
+  drift = param("price drift per day", 0.01, -0.03, 0.03, 0.002)
+  window = param("calibration window (days)", 14, 3, 25)
+  mode = choose("method", "fit once", ["fit once", "refit daily"])
+  level = 0.9
+
+  mk = simulate_market(days=90, sales_per_day=25, vol=0.0, drift=drift, noise=0.25,
+                       n_models=1, model_sd=0, seed=3)
+  y = np.log(mk.price)
+
+  def interval(train_y, cal_y):
+      center = np.median(train_y)                      # the "model"
+      scores = np.sort(np.abs(cal_y - center))
+      k = min(int(np.ceil((len(scores) + 1) * level)), len(scores))
+      return center, scores[k - 1]
+
+  inside = []
+  for d in range(30, 90):
+      if mode == "fit once":
+          tr = mk.day < 30 - window
+          cal = (mk.day >= 30 - window) & (mk.day < 30)
+      else:
+          tr = (mk.day >= d - 2 * window) & (mk.day < d - window)
+          cal = (mk.day >= d - window) & (mk.day < d)
+      c, q = interval(y[tr], y[cal])
+      today = mk.day == d
+      inside.append(pd.DataFrame({"day": d, "inside": np.abs(y[today] - c) <= q}))
+  cov = pd.concat(inside).groupby("day").inside.mean()
+
+  print(f"overall coverage, days 30–89: {cov.mean():.1%} (target {level:.0%})")
+  print(f"last 10 days: {cov.tail(10).mean():.1%}")
+  cov.rolling(5, min_periods=1).mean().plot(label="coverage (5-day avg)")
+  plt.axhline(level, color="k", ls="--", label="target")
+  plt.ylim(0, 1.05)
+  plt.xlabel("day")
+  plt.legend()
+  plt.show()
+try:
+  - >-
+    Set drift to 0. Coverage sits at 90% whatever the method. That's the guarantee working.
+  - >-
+    Drift 1%/day with "fit once": coverage slides as the price walks away. Switch to "refit daily" and it mostly recovers.
+  - >-
+    With refit daily, try a window of 3 days, then 25. Short windows track drift but are noisier; long ones lag. Where is the sweet spot for 1%/day?
+  - >-
+    The refit still lags a little: its center is always `window` days old. Can you change `interval` to fix that?
+notice: |
+  Conformal's guarantee needs exchangeability: tomorrow's sales must look like the calibration sales. Drift breaks it, and the miss grows with how stale the fit is. Refitting on a recent window trades a little noise for much less bias. In a market with hype cycles, *always* grade intervals on later days, never on the days you calibrated on.

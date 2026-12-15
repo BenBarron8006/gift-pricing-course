@@ -1,0 +1,56 @@
+id: flip-ev
+title: Is this flip worth it?
+skill: m1-flip-ev
+question: >-
+  You buy below value and resell after some days. Fees, market moves, noisy resale prices and bots beating you to the buy all eat the edge. What's left?
+predict: >-
+  Buying 10% under value, with a 2% fee, 5 days to resell and 3% daily volatility, what's the chance a completed flip loses money?
+code: |
+  discount = param("buy discount vs value", 0.10, 0.0, 0.40, 0.01)
+  fee = param("fee on the sale", 0.02, 0.0, 0.10, 0.005)
+  hold = param("days until it resells", 5, 1, 30)
+  vol = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
+  resale_sd = param("resale price noise (log sd)", 0.20, 0.0, 0.50, 0.01)
+  p_fill = param("chance you get it before a bot", 0.3, 0.05, 1.0, 0.05)
+
+  def flip(rng, discount=discount):
+      """Profit in Gram per attempt, for a gift worth 1 Gram today."""
+      if rng.random() > p_fill:
+          return {"filled": False, "profit": 0.0}      # a bot bought it first
+      buy = 1 - discount
+      value_later = np.exp(rng.normal(0, vol * np.sqrt(hold)))     # market moved
+      sell = value_later * np.exp(rng.normal(-resale_sd**2 / 2, resale_sd))  # noisy, unbiased resale
+      return {"filled": True, "profit": sell * (1 - fee) - buy}
+
+  r = repeat(flip, n=20000)
+  done = r.profit[r.filled]
+  print(f"expected profit per attempt: {r.profit.mean():+.3f} Gram per Gram of value")
+  print(f"expected profit per completed flip: {done.mean():+.3f}")
+  print(f"completed flips that lose money: {(done < 0).mean():.0%}")
+  print(f"worst 5% of completed flips: {np.quantile(done, 0.05):+.3f}")
+
+  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+  ax[0].hist(done, bins=80)
+  ax[0].axvline(0, color="k")
+  ax[0].set_title("profit of completed flips")
+  ds = np.linspace(0, 0.4, 21)
+  ev = [repeat(lambda rng: flip(rng, d), n=3000, seed=2).profit.mean() for d in ds]
+  ax[1].plot(ds, ev, "o-")
+  ax[1].axhline(0, color="k")
+  ax[1].axvline(discount, color="gray", lw=1)
+  ax[1].set_xlabel("buy discount")
+  ax[1].set_title("expected profit per attempt")
+  plt.show()
+try:
+  - >-
+    Find the break-even discount with the default settings. Then double the fee. How far does it move?
+  - >-
+    Set volatility to 0 and resale noise to 0. Now every completed flip has the same profit. Which input creates most of the risk?
+  - >-
+    Set resale noise to 0, then compare hold 1 day with 30 days. Expected profit barely moves, but the loss rate goes from 0% to about 30%. That's the case for selling fast.
+  - >-
+    p_fill scales profit per attempt but not per flip. Which number matters for your time?
+notice: |
+  Expected profit is roughly discount − fee, almost independent of volatility, but the *risk* of a single flip is set by volatility × √(hold) and resale noise. A positive-EV flip can lose money 30–40% of the time, so you judge a strategy on many flips, never one.
+
+  Bots taking the best deals (p_fill) is the hidden cost: the listings you actually get to buy are the ones fast traders passed on. Module 8 makes this concrete with lemons.

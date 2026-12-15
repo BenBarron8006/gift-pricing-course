@@ -1,0 +1,46 @@
+id: log-skew
+title: Why the "average price" is above most sales
+skill: m1-log-scale
+question: >-
+  When prices are skewed, the mean, median and geometric mean disagree. By how much, and which one is "the price"?
+predict: >-
+  With log spread σ = 0.5, what share of sales are below the mean price? 50%? More? Less?
+code: |
+  sigma = param("spread σ (sd of log price)", 0.5, 0.05, 1.5, 0.05)
+  median_true = 20.0
+  rng = np.random.default_rng(0)
+  prices = median_true * np.exp(rng.normal(0, sigma, 5000))   # log-normal prices
+
+  mean = prices.mean()
+  median = np.median(prices)
+  geo = np.exp(np.log(prices).mean())    # geometric mean = average in log space, mapped back
+  print(f"mean {mean:.1f} | median {median:.1f} | geometric mean {geo:.1f}")
+  print(f"theory: mean = median × exp(σ²/2) = {median_true * np.exp(sigma**2 / 2):.1f}")
+  print(f"share of sales below the mean: {(prices < mean).mean():.0%}")
+
+  # Percent moves are symmetric in logs, not in Gram:
+  up_down = 20 * 1.5 * (1 / 1.5)
+  print(f"20 Gram, up 50% then down 33%: {up_down:.1f}  (+50% and -50% would give {20 * 1.5 * 0.5:.1f})")
+
+  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+  ax[0].hist(prices, bins=80, range=(0, np.quantile(prices, 0.99)))
+  ax[0].axvline(mean, color="C1", label="mean")
+  ax[0].axvline(median, color="C2", label="median")
+  ax[0].set_title("price in Gram: long right tail")
+  ax[0].legend()
+  ax[1].hist(np.log(prices), bins=80)
+  ax[1].axvline(np.log(mean), color="C1")
+  ax[1].axvline(np.log(median), color="C2")
+  ax[1].set_title("log price: symmetric")
+  plt.show()
+try:
+  - >-
+    Push σ to 1.2. The mean runs far from the median, and most sales are below it.
+  - >-
+    Drop σ to 0.1. All three agree. Skew only matters when spread is large.
+  - >-
+    Replace `rng.normal` with `rng.standard_t(3, 5000) * sigma / np.sqrt(3)` (heavy tails). Which of the three moves most between reruns with different seeds?
+notice: |
+  For log-normal prices, mean = median × $e^{\sigma^2/2}$. A few expensive sales pull the mean up, so most sales sit below it. If you price a flip at "the average", you'll usually be asking too much.
+
+  Working in log price turns that skewed curve into a symmetric one, and makes +x% and −x% moves the same size. That's the reason every model in the course works on log price and converts back at the end.

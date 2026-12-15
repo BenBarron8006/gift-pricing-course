@@ -29,11 +29,16 @@ async function boot() {
   post({ type: "status", text: "Loading numpy, pandas, matplotlib…" });
   await pyodide.loadPackage(["numpy", "pandas", "matplotlib"]);
   self.emitImage = (b64) => post({ type: "image", id: current, png: b64 });
+  // Workbench helpers (param, choose, simulate_market, ...): one plain Python file, shared with the CI tests.
+  const kit = await fetch(new URL("../py/labkit.py", import.meta.url)).then((r) => r.text());
+  pyodide.FS.writeFile("/home/pyodide/labkit.py", kit);
   pyodide.runPython(SETUP);
 }
 
 const SETUP = `
 import io, base64, json, os, sys
+sys.path.insert(0, "/home/pyodide")
+import labkit
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -75,6 +80,7 @@ def _load_data(which):
     _base = dict(np=np, pd=pd, plt=plt, FEE=0.02, DATASET=which,
                  sales=read("sales", ["ts"]), listings=read("listings", ["listed_at", "sold_at"]),
                  truth=truth)
+    _base.update({k: getattr(labkit, k) for k in labkit.__all__})
     _sandbox = None
 
 def _new_ns(persistent):
@@ -125,6 +131,10 @@ self.onmessage = async (ev) => {
         messageCallback: (t) => post({ type: "status", text: t }),
       });
       let error = null;
+      const kit = pyodide.globals.get("labkit");
+      const params = pyodide.toPy(msg.params || {});
+      kit._begin(params);
+      params.destroy();
       try {
         await pyodide.runPythonAsync(msg.code, { globals: ns });
         if (msg.check) await pyodide.runPythonAsync(msg.check, { globals: ns });
@@ -134,7 +144,11 @@ self.onmessage = async (ev) => {
       }
       const checks = ns.get("_checks").toJs();
       ns.destroy();
-      post({ type: "done", id: msg.id, error, checks });
+      const specsPy = kit._specs;
+      const specs = specsPy.toJs({ dict_converter: Object.fromEntries });
+      specsPy.destroy();
+      kit.destroy();
+      post({ type: "done", id: msg.id, error, checks, specs });
     }
   } catch (e) {
     post({ type: "fatal", id: msg.id, error: String(e.message || e) });

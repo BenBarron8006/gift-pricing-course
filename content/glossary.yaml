@@ -626,3 +626,119 @@ replace:
 .accumulate:
   kind: method
   text: "`np.maximum.accumulate(x)` is the running maximum: the highest value so far at each point. Equity minus its running maximum is the drawdown."
+
+# ---------- Workbench helpers (py/labkit.py) ----------
+param:
+  kind: function
+  text: "`param(name, default, lo, hi, step)` gives you a number **controlled by a slider** beside the output. The first run uses `default`; drag the slider and the code reruns with the new value. This is how you poke a phenomenon and watch it react."
+choose:
+  kind: function
+  text: "`choose(name, default, options)` gives you one of `options`, picked from a **dropdown** beside the output. Changing it reruns the code."
+repeat:
+  kind: function
+  text: "`repeat(trial, n)` runs the function `trial(rng)` **n times**, each with fresh random numbers from `rng`, and collects the results: an array if `trial` returns a number, a DataFrame (one row per run) if it returns a dict. Running an experiment many times shows what an algorithm does on average and how much it varies."
+simulate_market:
+  kind: function
+  text: "`simulate_market(days, sales_per_day, vol, drift, noise, ...)` makes **a fake collection where you know the true price** of every sale. Returns a DataFrame with `day`, `ts`, `model`, `price` (what you'd see) and `true_price` (what you're trying to learn). Use it to test whether an algorithm recovers the truth before trusting it on real data."
+walk_forward:
+  kind: function
+  text: "`walk_forward(pricer, sales)` tests a pricing function **the honest way**: each day, `pricer(history, today)` sees only earlier sales and must return `(point, lo, hi)` for today's sales. Returns one row per predicted sale."
+score:
+  kind: function
+  text: "`score(preds)` grades `walk_forward` output: `log_mae` (typical miss, in log so 0.10 ≈ 10%), `coverage` (share of sales inside lo..hi), `width` (hi/lo) and, on simulated data, `true_mae` (miss against the true price)."
+scoreboard:
+  kind: function
+  text: "`scoreboard({name: pricer, ...}, sales)` runs `walk_forward` and `score` for each pricer and returns a table, one row per pricer, so you can race them."
+enumerate:
+  kind: builtin
+  text: "`enumerate(xs)` loops over `xs` and gives you a counter too: `for i, x in enumerate(xs)` gets `0, xs[0]`, then `1, xs[1]`, and so on."
+abs:
+  kind: builtin
+  text: "`abs(x)`: the absolute value (distance from zero). `abs(-3)` is `3`."
+np.geomspace:
+  kind: function
+  text: "`np.geomspace(a, b, n)`: n numbers from a to b spaced **evenly on a log scale** (each one a fixed multiple of the last), e.g. 1, 10, 100, 1000. Good for trying sizes or λ values across orders of magnitude."
+np.eye:
+  kind: function
+  text: "`np.eye(k)`: the k×k **identity matrix** (1s on the diagonal, 0s elsewhere). In ridge, `lam * np.eye(k)` adds `lam` to each coefficient's diagonal entry, which shrinks the coefficients."
+np.linalg.solve:
+  kind: function
+  text: "`np.linalg.solve(A, b)` finds the x with `A @ x = b`, i.e. solves a system of linear equations. Faster and more accurate than computing the inverse of A."
+np.argsort:
+  kind: function
+  text: "`np.argsort(x)`: the **positions** that would sort `x`, smallest first. `np.argsort(d, axis=1)[:, :k]` gives, for each row, the positions of its k smallest distances (the k nearest neighbours)."
+np.concatenate:
+  kind: function
+  text: "`np.concatenate([a, b, ...])` joins arrays end to end into one array."
+np.log1p:
+  kind: function
+  text: "`np.log1p(x)` is `log(1 + x)`, computed accurately even when x is tiny."
+np.correlate:
+  kind: function
+  text: "`np.correlate(x, x, \"full\")` correlates a series with shifted copies of itself. Divided by `x @ x`, it gives the **autocorrelation** at each lag: how similar the chain is to itself k steps later."
+stats:
+  kind: library
+  text: "`scipy.stats`: probability distributions and statistical tests. Loaded with `from scipy import stats`."
+stats.t.ppf:
+  kind: function
+  text: "`stats.t.ppf(q, df)`: the value a t-distributed number with `df` degrees of freedom falls below with probability `q`. `stats.t.ppf(0.95, n - 1)` is the multiplier for a 90% two-sided interval from n data points (close to 1.645 for large n, bigger for small n)."
+plt.xscale:
+  kind: function
+  text: "`plt.xscale(\"log\")`: put the x-axis on a log scale, so 1, 10, 100 are evenly spaced."
+.set_xscale:
+  kind: method
+  text: "`ax.set_xscale(\"log\")`: log scale on this panel's x-axis."
+.set_yscale:
+  kind: method
+  text: "`ax.set_yscale(\"log\")`: log scale on this panel's y-axis, so equal percentage moves look equal."
+.loglog:
+  kind: method
+  text: "`ax.loglog(x, y)`: a line plot with **both axes on a log scale**. A power law like 1/√n shows up as a straight line."
+plt.ylim:
+  kind: function
+  text: "`plt.ylim(lo, hi)`: set the y-axis range. `None` for one end means 'automatic'."
+.set_xlim:
+  kind: method
+  text: "`ax.set_xlim(lo, hi)`: set the x-axis range of this panel."
+.set_xlabel:
+  kind: method
+  text: "`ax.set_xlabel(text)`: label this panel's x-axis."
+plt.fill_between:
+  kind: function
+  text: "`plt.fill_between(x, lo, hi)`: shade the area between two curves, used here for an uncertainty band."
+.annotate:
+  kind: method
+  text: "`ax.annotate(\"\", end, start, arrowprops=...)` draws an arrow from `start` to `end` (both (x, y) points)."
+.exponential:
+  kind: method
+  text: "`rng.exponential(scale, n)`: random **waiting times** with average `scale`. If something happens at rate r per day, the wait until it happens is `rng.exponential(1 / r)` days."
+.geometric:
+  kind: method
+  text: "`rng.geometric(p, n)`: random counts of tries until the first success at chance p per try. Mostly small numbers with an occasional big one, like sales per backdrop."
+.rolling:
+  kind: method
+  text: "`s.rolling(5).mean()`: a **moving average** over the last 5 values. `min_periods=1` lets the first few values average over fewer."
+.idxmin:
+  kind: method
+  text: "`s.idxmin()`: the **label (index) of the smallest value**, not the value itself. `R.loc[R[col].idxmin()]` gets the whole row where `col` is smallest."
+.total_seconds:
+  kind: method
+  text: "`.dt.total_seconds()`: turn time differences into plain numbers of seconds."
+.transform:
+  kind: method
+  text: "`y.groupby(g).transform(\"median\")`: compute each group's median and put it back **on every row** of that group, so the result lines up with `y`."
+.count:
+  kind: method
+  text: "`.count()`: how many (non-missing) values. After `groupby`, the count per group."
+.reindex:
+  kind: method
+  text: "`premium.reindex(names)`: look up `premium` at each label in `names`, in that order, with NaN where a label is missing. Here: each sale's model premium."
+.to_string:
+  kind: method
+  text: "`.to_string()`: the whole table or series as text, without pandas cutting rows out of the middle."
+.any:
+  kind: method
+  text: "`.any()`: true if at least one value is true."
+.ppf:
+  kind: method
+  text: "`.ppf(q)`: the **quantile function** of a distribution: the value it falls below with probability q."
