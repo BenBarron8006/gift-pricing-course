@@ -130,3 +130,32 @@ solution: |
   print(pd.DataFrame(results).T.round(3))
 debrief: |
   Each layer of realism takes a bite, and the biggest one is selection: with hourly polling, most of what you actually buy are lemons. The sample market still leaves a positive edge after all of this, because it was built with generous mispricings. **Don't read that as a forecast for the real market.** On your data, run the same three rows; if "hourly" is near zero or negative, the strategy as specified doesn't exist for you, and that's a result worth knowing before risking money.
+walkthrough:
+  - lines: 17
+    text: |
+      **Setup, mostly from skill 3.5.** Lantern Cat sales and listings with a shared day count, matching features for both (`make_features` is skill 3.5's `features` written as a lambda), the daily Gram/USD rate, and `hold_days = 2`.
+
+      `lemon_ids` is the set of listing ids that are secretly bad deals ("lemons": something's wrong, and they resell for less). It's only known on the sample data, read from `truth`. A `set` is a collection where checking `x in the_set` is fast.
+  - lines: 34
+    text: |
+      **The backtest, with two TODOs.** It's long, but the first half is skill 3.5's flagger, run each day. The new part is the inner loop over flagged listings:
+
+      - `zip(... .iterrows(), ...)` walks the flagged listings one row at a time, together with each one's predicted log price. `(_, row)` unpacks each item; `_` is a name for something you don't use.
+      - **Naive** (`realistic=False`): you always get the item and sell it at the model's price, with no fee.
+      - **Realistic:** you only see a listing some random number of minutes after it appears (up to `poll_minutes`). If it already sold by then, you missed it.
+      - **TODO 1:** if `already_sold`, record a missed trade (`filled=False`, return `np.nan`, "not a number") and `continue` to the next listing.
+      - **TODO 2:** your sale price: the model's price, plus a real resale error picked at random from what items fetched 2 days later, minus 0.5 if it's a lemon, all times (1 − fee). `0.5 * is_lemon` works because True counts as 1 and False as 0.
+
+      The return includes the Gram/USD move over the 2 days.
+    hint: |
+      ```python
+                  if already_sold:
+                      trade_rows.append(dict(filled=False, lemon=is_lemon, ret=np.nan))
+                      continue
+                  sell_price = np.exp(predicted + random_generator.choice(resale_errors) - 0.5 * is_lemon) * (1 - FEE)
+      ```
+  - lines: 10
+    text: |
+      **Run it three ways and compare.** `backtest(**settings)` passes a dictionary's entries as named inputs, so `dict(realistic=True, poll_minutes=60)` becomes `backtest(realistic=True, poll_minutes=60)`.
+
+      For each: how many listings were flagged, the share you actually got (`fill_rate`), the average return on the ones you got, and how many of those were lemons. Expect naive to look great. Hourly polling misses many flagged listings (about 4 in 10 here), and the fills you do get are lemon-heavy, because the good deals are bought before you look. 5-minute polling recovers much of the return.
