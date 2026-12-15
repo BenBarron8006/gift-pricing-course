@@ -199,18 +199,37 @@ class Handler(SimpleHTTPRequestHandler):
 REPO = "BenBarron8006/gift-pricing-course"
 
 
+def fetch(url: str, timeout: int, accept: str | None = None) -> bytes:
+    """GET a URL. Some Windows Pythons (e.g. MSYS2's) can't verify GitHub's certificate; on
+    Windows, fall back to PowerShell, which uses the system certificate store."""
+    headers = {"User-Agent": "gift-course-app", **({"Accept": accept} if accept else {})}
+    try:
+        return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout).read()
+    except Exception as e:
+        if os.name != "nt" or "CERTIFICATE" not in str(e).upper():
+            raise
+    fd, tmp = tempfile.mkstemp()
+    os.close(fd)
+    try:
+        hdrs = "; ".join(f"'{k}' = '{v}'" for k, v in headers.items())
+        cmd = (f"$ProgressPreference = 'SilentlyContinue'; "
+               f"Invoke-WebRequest -UseBasicParsing -Uri '{url}' -Headers @{{ {hdrs} }} -OutFile '{tmp}' -TimeoutSec {timeout}")
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd],
+                       check=True, capture_output=True, timeout=timeout + 30,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return Path(tmp).read_bytes()
+    finally:
+        os.unlink(tmp)
+
+
 def self_update(log) -> None:
     """Pull the latest course from GitHub if it changed. Silent and skipped when offline."""
     stamp = ROOT / ".version"
     try:
-        req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits/main",
-                                     headers={"Accept": "application/vnd.github.sha", "User-Agent": "gift-course-app"})
-        sha = urllib.request.urlopen(req, timeout=6).read().decode().strip()
+        sha = fetch(f"https://api.github.com/repos/{REPO}/commits/main", 6, "application/vnd.github.sha").decode().strip()
         if stamp.exists() and stamp.read_text().strip() == sha:
             return
-        data = urllib.request.urlopen(
-            urllib.request.Request(f"https://codeload.github.com/{REPO}/zip/{sha}", headers={"User-Agent": "gift-course-app"}),
-            timeout=60).read()
+        data = fetch(f"https://codeload.github.com/{REPO}/zip/{sha}", 60)
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             for info in z.infolist():
                 rel = info.filename.split("/", 1)[1] if "/" in info.filename else ""
