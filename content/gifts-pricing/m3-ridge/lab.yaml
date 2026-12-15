@@ -63,3 +63,33 @@ solution: |
   print(f"thin combos ({is_thin_combo.sum()}): OLS {rmse(log_price[test_rows][is_thin_combo], ols_predictions[is_thin_combo]):.3f}   ridge {rmse(log_price[test_rows][is_thin_combo], ridge_predictions[is_thin_combo]):.3f}")
 debrief: |
   Ridge wins, and the gap is biggest on the thin combos, the ones with almost no history. In the sample market the true combo effects are all zero (premiums only add), so the ideal combo coefficients are 0 and ridge gets closer by shrinking. In real data some combos may genuinely matter; validation tells you how much shrinkage the data supports.
+walkthrough:
+  - lines: 3
+    text: |
+      **Load the tools.** scikit-learn's `Ridge` and plain `LinearRegression`. `scipy.sparse` stores a grid that's mostly zeros efficiently, which makes the fits much faster. The first import takes a few seconds.
+  - lines: 10
+    text: |
+      **Features, including every model × backdrop combination.** `model_backdrop_combo` glues the two labels into one (`"Basalt Cat | Amber Glow"`), and `pd.get_dummies(..., prefix="combo")` makes a 0/1 column per combo. Many combos have only a couple of sales: exactly where ridge's shrinking should help (the Workbench's ridge experiment).
+
+      `rmse` is a small lambda (lesson 0.6) that scores predictions.
+  - lines: 7
+    text: |
+      **Two TODOs: pick λ on a validation window.** Fit on days 0–29, score on days 30–44, for each λ in the list.
+
+      1. Inside the loop: `Ridge(alpha=ridge_lambda).fit(X, y)` fits, and `.predict(X_new)` predicts. Score the predictions with `rmse`.
+      2. After the loop: the λ with the lowest score. `min(validation_rmse, key=validation_rmse.get)` finds the dictionary key whose value is smallest.
+    hint: |
+      ```python
+          validation_rmse[ridge_lambda] = rmse(log_price[validation_rows], Ridge(alpha=ridge_lambda).fit(features[fit_rows], log_price[fit_rows]).predict(features[validation_rows]))
+      best_lambda = min(validation_rmse, key=validation_rmse.get)
+      ```
+  - lines: 4
+    text: |
+      **TODO: refit and test.** Now train on days 0–44 and predict days 45 on, once with plain least squares (written for you) and once with ridge at your best λ.
+    hint: |
+      ```python
+      ridge_predictions = Ridge(alpha=best_lambda).fit(features[train_rows], log_price[train_rows]).predict(features[test_rows])
+      ```
+  - lines: 5
+    text: |
+      **Where does ridge help?** `value_counts()` counts training sales per combo. `.map(...)` looks up each test sale's combo count, `.fillna(0)` gives unseen combos 0, and `< 5` marks the thin ones. The prints compare both methods on all test sales and on thin combos only.

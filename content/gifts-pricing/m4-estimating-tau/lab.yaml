@@ -82,3 +82,31 @@ solution: |
   plt.show()
 debrief: |
   The raw sd overstates τ; both corrections land near 0.2, marginal ML closer. On the sample market, one week of data gives a τ̂ in the right neighborhood, and a ridge λ of only about 1–2: backdrops matter enough here that thin ones should keep a good share of their own signal. Look at how flat the likelihood curve is: τ is uncertain with ~40 backdrops. That's why 4.4 samples it.
+walkthrough:
+  - lines: 6
+    text: |
+      **The same kind of fake backdrops as skill 4.2,** with true τ = 0.2. Now pretend you don't know τ and try to recover it from the observed averages.
+  - lines: 3
+    text: |
+      **TODO: the quick estimate (method of moments).** The spread of the raw averages is too big, because it includes noise as well as real differences. Variance of averages ≈ τ² + average noise variance (σ²/n). So τ² ≈ var(averages) − mean(σ²/n). `max(0, ...)` stops it going negative before the square root.
+    hint: |
+      ```python
+      tau_mom = np.sqrt(max(0, average_premiums.var() - np.mean(sale_noise_sd**2 / sales_per_backdrop)))
+      ```
+  - lines: 8
+    text: |
+      **TODO: the careful estimate (marginal likelihood).** For a guessed τ, each backdrop's observed average should vary by τ² + σ²/n. Score how well that explains the averages (the bell-curve log score, as in skill 2.2), summed over backdrops. Then try 600 τ values and keep the best one.
+
+      `overall_mean=0.0` gives that input a default, so you can leave it out when the center is 0.
+    hint: |
+      ```python
+          return np.sum(-0.5 * np.log(variance) - (average_premiums - overall_mean) ** 2 / (2 * variance))
+      ```
+  - lines: 12
+    text: |
+      **Part 2: the same on the sample market.** Take Lantern Cat, remove everything except the backdrop effect (fit model, symbol, day and mint with `lstsq`; the residual `r` is what's left), and keep the first week. Per backdrop: the average residual and the number of sales (`.agg(["mean", "size"])`).
+
+      `estimated_noise_sd` is the within-backdrop noise: how much sales of the *same* backdrop differ from their backdrop's average.
+  - lines: 7
+    text: |
+      **Estimate τ for Lantern Cat.** The same marginal-likelihood search, centered on the sales-weighted average premium (`np.average(..., weights=...)`). The print also turns σ and τ into ridge's λ = σ²/τ² from Module 3: the pseudo-sales number, now estimated from data instead of tuned. On sample data, it's compared with the true spread.

@@ -71,3 +71,45 @@ notice: |
   Error shrinks like $1/\sqrt{n}$: 4× the sales buys half the error. For a thin gift with 6 sales a week, a month of data only gets you about 2× better than one week, and the price has moved by then. That trade-off (more data vs staler data) runs through the whole course.
 
   With heavy tails, a single wild sale drags the mean around; the median ignores it. Real gift sales have heavy tails, which is why the course leans on medians and log prices.
+walkthrough:
+  - lines: 4
+    text: |
+      **The sliders.** `param(...)` makes a number with a slider: here, how many sales you get to look at (starts at 20, can go from 2 to 400). `choose(...)` makes a dropdown: are the sales' prices calm ("normal") or do a few wild ones sneak in ("heavy tails")?
+
+      When you move a slider, the whole experiment reruns with the new value. In this walkthrough, each step runs with the values the sliders have right now.
+  - lines: 3
+    text: |
+      **The truth we made up.** In real life you never know a gift's true price. Here we invent one, 20 Gram, so we can check how close each method gets. `noise_sd = 0.25` means a typical sale lands about 25% above or below the true price.
+  - lines: 8
+    text: |
+      **One fake sample of sales.** `one_sample` makes `sales_in_sample` fake sale prices of the same gift.
+
+      - With "normal", the noise is lesson 0.3's bell curve.
+      - With "heavy tails", it uses a *t distribution* instead: most draws are calm, but now and then one is far out, like a panic sale or a whale overpaying. Dividing by `np.sqrt(3)` just keeps its typical size comparable to the normal one.
+
+      `true_price * np.exp(noise)` turns the noise into prices around 20, as in lesson 0.3. Running this step only defines the function.
+  - lines: 13
+    text: |
+      **The three methods being compared.** Each one takes a list of prices and gives back one guess of the true price:
+
+      - `est_mean`: the ordinary average.
+      - `est_median`: the middle price.
+      - `est_trimmed`: sort the prices, drop the lowest 10% and highest 10%, average the rest. `len(prices) // 10` is "a tenth of the count, rounded down" (`//` divides and drops the remainder).
+
+      `estimators` is a dictionary: a name for each method, paired with the function itself. Putting functions in a dictionary lets the next step loop over them.
+  - lines: 6
+    text: |
+      **Run it 2,000 times.** The long line reads from the inside out: make one sample, apply each method to it, and return a dictionary like `{"mean": 20.4, "median": 19.8, "trimmed mean": 20.1}`. The `{... for label, estimator in estimators.items()}` part is a *dictionary comprehension*, lesson 0.6's list comprehension but building a dictionary.
+
+      `repeat` does that 2,000 times, giving a table with one row per run and one column per method.
+
+      `np.log(results / true_price)` turns every guess into an error: 0.10 means about 10% too high, −0.10 about 10% too low. The printed table shows each method's typical error (`.std()`, the spread of the errors) and its bias (`.mean()`, whether it leans high or low).
+  - lines: 16
+    text: |
+      **The pictures.** `fig, axes = plt.subplots(1, 2, ...)` makes one figure with two charts side by side: `axes[0]` is the left one and `axes[1]` the right. On these, the commands are `axes[0].hist(...)` and `axes[0].set_title(...)` instead of `plt.hist` and `plt.title`.
+
+      **Left:** a histogram of each method's errors, overlaid. Narrower means more accurate.
+
+      **Right:** the √n rule. `np.geomspace(2, 400, 14)` picks 14 sample sizes spread evenly on a multiplying scale (2, 3, 4, 6, 10, ... 400). For each one, a list comprehension runs the median 400 times and measures its typical error. `loglog` plots it with both axes on log scales, and the dashed line is what "error shrinks like 1 over the square root of n" predicts. The gray line marks your slider's sample size.
+
+      Things to try after this step: switch the dropdown between "normal" and "heavy tails" and watch the mean's errors widen with heavy tails while the median's barely change; move the sample size and see the left histogram narrow.

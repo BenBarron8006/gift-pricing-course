@@ -65,3 +65,26 @@ solution: |
   print("leaked RMSE:      ", round(leaky_rmse, 3))
 debrief: |
   The leaked model is noticeably "better", and every bit of the difference is information you won't have when trading: the day dummy for day $d$ is estimated from day $d$'s own sales. The walk-forward number is the one to plan with.
+walkthrough:
+  - lines: 8
+    text: |
+      **Data and features.** Velvet Rose sales with a day number, log prices, and skill 3.2's 0/1 columns for model, backdrop, symbol and low mint. Nothing new here.
+  - lines: 14
+    text: |
+      **TODO, inside the walk-forward loop.** For each day from 30 to 59, act as if it's the morning of that day:
+
+      - fit ridge on sales from 16 to 3 days ago,
+      - re-level it with the median error on the last 2 days (prices may have moved since the fit window),
+      - **TODO:** predict today's sales: the model's prediction for `features[today_rows]`, plus `level_shift`.
+
+      `.extend(...)` adds each of today's errors to the list (`.append` would add the whole array as one item). `if predictions is None: break` stops the loop until the TODO is done. After the loop, the RMSE of every error.
+    hint: |
+      ```python
+          predictions = model.predict(features[today_rows]) + level_shift
+      ```
+  - lines: 7
+    text: |
+      **The leaky version, for comparison.** One model fitted on *all* 60 days at once, with a 0/1 column for every day. When it "predicts" day 40, it has already seen day 40's sales and learned that day's price level from them. That's leakage: information from the future (or the present you're predicting) sneaking into the model.
+  - lines: 2
+    text: |
+      **Compare.** The leaked RMSE looks better. It's the score you'd get if you knew each day's price level in advance, which you never will when trading. The walk-forward number is the honest one.

@@ -48,3 +48,33 @@ solution: |
   print(f"90% PI  {np.exp(mean_log_price - pi_half_width):.1f} to {np.exp(mean_log_price + pi_half_width):.1f}  covers {pi_coverage:.0%} of next week")
 debrief: |
   The CI covers a few percent of next week's sales; it was never meant to. The PI covers close to 90%. The PI here is for "a random Ice Comet sale", so it's wide: it mixes every model and backdrop. Pricing *one item* needs the attribute models of Module 3, which narrow it a lot.
+walkthrough:
+  - lines: 6
+    text: |
+      **Split the data by time.** Ice Comet sales with a `log_price` column (lesson 0.4). `day_number` is how many whole days after the first day each sale happened: `.normalize()` rounds the first timestamp down to midnight, subtracting gives a time gap, and `.dt.days` turns each gap into whole days.
+
+      `past_sales` is the first 30 days (what you'd know), and `next_week_sales` is days 30 to 36 (what you're trying to predict).
+  - lines: 7
+    text: |
+      **Two TODOs: the two half-widths.** You have the count, the average log price and the spread of the past sales. `z_90 = 1.645` is how many spreads wide a 90% interval is for a bell curve.
+
+      - **CI** (where's the *typical* price?): z × spread ÷ √n. It shrinks as sales pile up.
+      - **PI** (where will *one new sale* land?): z × spread × √(1 + 1/n). The "1 +" is the new sale's own wobble, which never goes away.
+
+      `np.sqrt` is the square root.
+    hint: |
+      ```python
+      ci_half_width = z_90 * sd_log_price / np.sqrt(n_sales)
+      pi_half_width = z_90 * sd_log_price * np.sqrt(1 + 1 / n_sales)
+      ```
+  - lines: 3
+    text: |
+      **Two TODOs: how often each interval catches next week's sales.** A sale is inside if its distance from the average is less than the half-width. Distance is `(next_week_sales.log_price - mean_log_price).abs()` (`.abs()` drops the minus sign). Compare with the half-width to get True/False per sale, then `.mean()` gives the share (lesson 0.3's trick).
+    hint: |
+      ```python
+      ci_coverage = ((next_week_sales.log_price - mean_log_price).abs() < ci_half_width).mean()
+      pi_coverage = ((next_week_sales.log_price - mean_log_price).abs() < pi_half_width).mean()
+      ```
+  - lines: 4
+    text: |
+      **Print both intervals in Gram.** `np.exp(...)` turns each end back from log price into Gram, and `:.0%` prints a share as a whole percent. Which interval actually covers about 90% of next week's sales? The CI is far narrower and catches only a small share. It was never meant to say where single sales land.

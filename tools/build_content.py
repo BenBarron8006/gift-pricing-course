@@ -14,8 +14,11 @@ Layout (follows StudyQuest D5 section 4: one folder per skill):
 
 Run:  python tools/build_content.py [course-id]
 """
+import ast
 import json
+import re
 import sys
+import textwrap
 from pathlib import Path
 
 import yaml
@@ -65,6 +68,38 @@ def check_item(it, where):
         fail(f"{where} {it['id']}: explain item needs model_answer")
 
 
+def check_walkthrough(steps, code, where):
+    """Steps cover the code exactly, in order: their `lines` add up to the code's line count."""
+    if steps is None:
+        return
+    n_lines = len(code.rstrip("\n").split("\n"))
+    total = 0
+    for i, st in enumerate(steps):
+        if not isinstance(st.get("lines"), int) or st["lines"] < 1 or not st.get("text"):
+            fail(f"{where}: walkthrough step {i + 1} needs lines (a positive number) and text")
+        total += st["lines"]
+    if total != n_lines:
+        fail(f"{where}: walkthrough steps cover {total} lines but the code has {n_lines}")
+    # Each step runs on its own (after the earlier steps), so it must be complete Python,
+    # and a picture can't be split across steps: earlier steps' figures are closed first.
+    lines, start = code.rstrip("\n").split("\n"), 0
+    draw = re.compile(r"plt\.(subplots|figure|hist|plot|scatter|bar|loglog|semilogy|imshow|fill_between|axvline|axhline|step|errorbar)\(")
+    for i, st in enumerate(steps):
+        chunk = "\n".join(lines[start:start + st["lines"]])
+        start += st["lines"]
+        try:
+            ast.parse(textwrap.dedent(chunk) if chunk.strip() else "pass")
+        except SyntaxError as e:
+            fail(f"{where}: walkthrough step {i + 1} isn't complete Python on its own ({e.msg}, line {start - st['lines'] + (e.lineno or 1)}). Move its boundary out of the indented block.")
+        if chunk[:1] in (" ", "\t"):
+            fail(f"{where}: walkthrough step {i + 1} starts inside an indented block")
+        uses_plot = re.search(r"\baxes\b|\bax\b|\bfig\b|plt\.(show|legend|xlabel|ylabel|title|yscale|xscale|ylim|xlim)\(", chunk)
+        if uses_plot and not draw.search(chunk) and "subplots" not in chunk:
+            fail(f"{where}: walkthrough step {i + 1} finishes a picture started in an earlier step; keep a picture's lines in one step")
+        if re.search(r"\baxes\b|\bax\b", chunk) and "subplots" not in chunk:
+            fail(f"{where}: walkthrough step {i + 1} uses axes made in an earlier step; keep a picture's lines in one step")
+
+
 def main():
     course_id = sys.argv[1] if len(sys.argv) > 1 else "gifts-pricing"
     cdir = ROOT / "content" / course_id
@@ -100,6 +135,7 @@ def main():
                 for k in ("title", "predict", "starter", "check", "solution"):
                     if not lab.get(k):
                         fail(f"{sid}: lab.yaml missing {k}")
+                check_walkthrough(lab.get("walkthrough"), lab["starter"], f"{sid}/lab.yaml")
                 meta["lab"] = lab
             for p in meta.get("prereqs", []):
                 if p not in skills:
@@ -116,6 +152,7 @@ def main():
             fail(f"workbench/{ep.name}: duplicate id {e['id']}")
         if e.get("skill") and e["skill"] not in skills:
             fail(f"workbench/{ep.name}: unknown skill {e['skill']}")
+        check_walkthrough(e.get("walkthrough"), e["code"], f"workbench/{ep.name}")
         seen_exp.add(e["id"])
         exps.append(e)
     course["experiments"] = exps

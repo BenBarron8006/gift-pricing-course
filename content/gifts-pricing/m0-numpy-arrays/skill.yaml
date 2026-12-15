@@ -1,0 +1,7 @@
+id: m0-numpy-arrays
+title: "0.3 NumPy: math on many numbers at once"
+est_minutes: 45
+kind: python
+prereqs: [m0-lists-loops-functions]
+sources:
+  - {label: "NumPy: the absolute basics for beginners", url: "https://numpy.org/doc/stable/user/absolute_beginners.html"}

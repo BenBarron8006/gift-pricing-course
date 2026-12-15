@@ -52,3 +52,33 @@ solution: |
   plt.show()
 debrief: |
   One number, rarity, already cuts the spread of log price noticeably. But look at the scatter: at each rarity there's a vertical stripe of sales, and the stripes don't sit evenly around the line. Each model has its own premium beyond rarity, plus backdrops and symbols. Next skill: give each its own coefficient.
+walkthrough:
+  - lines: 4
+    text: |
+      **The data, as plain arrays.** Lantern Cat sales: each one's log price, and the log of its model's rarity (per mille: how many of every 1,000 gifts have that model, so a *smaller* number is rarer). `.to_numpy()` turns pandas columns into NumPy arrays, which the math in the next step needs.
+  - lines: 3
+    text: |
+      **Two TODOs: fit a straight line.** The model is log price ≈ intercept + slope × log rarity.
+
+      1. `features` is the "design matrix": one row per sale, a column of 1s (for the intercept) and a column of log rarity. `np.c_[a, b]` sticks arrays side by side as columns, and `np.ones(n)` is n ones.
+      2. `np.linalg.lstsq` finds the intercept and slope with the smallest squared errors ("least squares"). It returns several things; `[0]` takes the first, the coefficients.
+    hint: |
+      ```python
+      features = np.c_[np.ones(len(log_rarity)), log_rarity]
+      coefficients = np.linalg.lstsq(features, log_price, rcond=None)[0]
+      ```
+  - lines: 6
+    text: |
+      **Read the fit.** `intercept, slope = coefficients` unpacks the two numbers. `features @ coefficients` is each sale's fitted value (`@` multiplies each row by the coefficients and adds up: 1 × intercept + log rarity × slope). The residuals are what's left over.
+
+      Compare the spread of log prices before and after: how much of the price variation did rarity explain?
+  - lines: 3
+    text: |
+      **TODO: turn the slope into a percent.** Halving a model's rarity number lowers log rarity by log(2). That changes log price by −log(2) × slope, and `np.exp(...) − 1` turns a log change into a fraction (+0.25 is 25%). Times 100 for a percent.
+    hint: |
+      ```python
+      premium_if_half_as_common = 100 * (np.exp(-np.log(2) * slope) - 1)
+      ```
+  - lines: 7
+    text: |
+      **The picture.** One dot per sale, and once the fit exists, the fitted line in red: 50 evenly spaced rarity values (`np.linspace`) and the line's value at each. Rarer models sit to the left. Does the line slope down to the right, i.e. are rarer models pricier?

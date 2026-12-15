@@ -74,3 +74,40 @@ try:
     Ridge shrinks every model the same amount. A model with 40 sales deserves less shrinkage than one with 2. Module 4's partial pooling does exactly that.
 notice: |
   With few sales per model, each model's own average is mostly noise, so trusting it fully (λ ≈ 0) fits the training data and fails on new sales. Shrinking toward the collection average gives up a little bias for a large cut in variance. With dummy features, λ works like a number of pseudo-sales at the collection average added to every model: it matters a lot for a model with 2 sales and hardly at all for one with 200. You pick λ on held-out data, not by eye. Note that test error against real sales moves less than error against the truth, because sale noise is in both.
+walkthrough:
+  - lines: 3
+    text: |
+      **Settings.** How many sales the model learns from and how many different models the collection has. More models with the same sales means fewer sales per model.
+  - lines: 14
+    text: |
+      **Make data and split it.** A fake market with one day of sales and `n_models` models, each with its own true premium.
+
+      - `is_train` randomly marks about half the sales for learning; the other half (`~is_train`, where `~` means "not") are kept for testing.
+      - `pd.get_dummies(market.model)` turns the model column into one 0/1 column per model: a sale of model 7 has a 1 in column 7 and 0 elsewhere. `.to_numpy(float)` turns it into a plain grid of numbers, called `features`.
+      - The rest pull out the training and test parts, the true log prices (only known because it's fake), and each model's true log price, using a list comprehension over model names.
+  - lines: 7
+    text: |
+      **Ridge regression, by hand.** Without the penalty, each model's premium would just be its own sales' average, which is very noisy when a model has 2 sales. Ridge adds `penalty_lambda` to the math, which pulls every premium toward 0 (toward "an average model").
+
+      You don't need the linear algebra line to follow the experiment: `np.linalg.solve(...)` finds the premiums that best fit the sales once the penalty is included. `@` is matrix multiplication. The function returns two things: a prediction function (a lambda) and the premiums themselves.
+
+      A useful way to read λ: it acts roughly like adding λ fake sales at the average price to every model.
+  - lines: 12
+    text: |
+      **Try 40 penalty strengths.** `np.geomspace(1e-3, 1e3, 40)` is 40 values from 0.001 to 1,000, spaced by multiplying. For each, fit ridge on the training sales and record:
+
+      - error on the training sales (it always looks best with no penalty),
+      - error on the test sales (the honest score),
+      - error against the true prices,
+      - error per model, where a rare model counts as much as a popular one,
+      - the first 8 premiums (`b0` … `b7`), so you can watch them shrink. `**{...}` spreads that little dictionary into the row.
+
+      `results.loc[results["test error"].idxmin()]` picks the row with the lowest test error.
+  - lines: 8
+    text: |
+      **Print the comparison.** Best λ and how much it improved each error over "no shrinkage" (the first row, `.iloc[0]`, where λ is tiny). Two f-strings written next to each other on two lines are joined into one.
+  - lines: 13
+    text: |
+      **The pictures.** Left: every error as λ grows, on a log axis, with the best λ marked. Training error only rises; test error dips and then rises. Right: the first few model premiums. As λ grows they all slide toward 0.
+
+      Try 30 sales with 80 models (very thin data per model): training error at tiny λ is almost zero while test error is awful. That gap is overfitting, and shrinking closes much of it.

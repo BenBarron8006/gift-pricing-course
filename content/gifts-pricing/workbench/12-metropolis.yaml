@@ -60,3 +60,33 @@ try:
     Start at 0.5 with a small step. How much of the chain is wasted climbing to the posterior? That's why you drop a burn-in.
 notice: |
   Metropolis always converges eventually, but "eventually" depends on the step. Too small and it explores by a random walk of tiny steps; too large and it's stuck rejecting. Judge a run by its effective sample size and trace plot, not by the number of steps. PyMC tunes this for you, which is why you use it for real models.
+walkthrough:
+  - lines: 4
+    text: |
+      **Settings.** How big a step the sampler tries each time, where it starts (on the log scale: 3.0 is about 20 Gram, since e³ ≈ 20), and how many steps it takes.
+  - lines: 7
+    text: |
+      **What we're trying to describe.** Eight sales of a thin gift, one of them a wild 40. `log_posterior` scores how believable a guessed log price is, given those sales and a loose prior belief around 25 Gram. Higher is more believable. The scores are on the log scale, so adding the prior and the data's score is like multiplying their chances.
+
+      The likelihood is a heavy-tailed one (a t distribution) so that the 40 isn't taken too seriously. That choice means there's no neat formula for the answer, which is why we need a sampler.
+  - lines: 10
+    text: |
+      **The Metropolis sampler.** Start at `start_value`. Then 3,000 times:
+
+      1. Propose a nearby guess: the current one plus a random step of size about `step_size`.
+      2. Score it.
+      3. If it's more believable, always move there. If it's less believable, move there only sometimes, with a chance that falls the worse it is. The `np.log(random_generator.random()) < difference` line is that rule written on the log scale.
+      4. Record where you are now (moved or not) in `chain`.
+
+      The one-line assignment with commas (lesson 0.6) updates three names at once when a step is accepted. Over many steps, the chain spends time at each value in proportion to how believable it is.
+  - lines: 8
+    text: |
+      **How much is the chain worth?** Neighboring steps in the chain are similar, so 2,500 steps aren't worth 2,500 independent draws. This block measures how quickly the chain forgets where it was (`autocorrelation`) and turns that into the effective sample size. You don't need to follow each line; read the printed number. `chain[500:]` skips the first 500 steps (the "burn-in", while it walks from the start to the believable region).
+  - lines: 3
+    text: |
+      **The exact answer, for comparison.** With only one number to estimate, you can also just score 400 evenly spaced guesses and normalize so the curve's area is 1. Samplers exist for when there are too many numbers to do this; here it lets you check the sampler.
+  - lines: 11
+    text: |
+      **The pictures.** Left: the trace, where the chain was at each step. A healthy trace looks like fuzzy noise around a level. Right: a histogram of the chain after burn-in, against the exact curve. If they match, the sampler worked.
+
+      Try step 0.01 (accepts almost everything but crawls) and step 5 (rejects almost everything, flat trace with rare jumps).

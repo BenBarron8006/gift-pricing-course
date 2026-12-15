@@ -1,0 +1,34 @@
+items:
+  - id: m0-reading-course-code.comprehension
+    type: choice
+    prompt: "What is `[price - 12 for price in [14, 11, 15]]`?"
+    choices:
+      - text: "[2, -1, 3]"
+        correct: true
+        feedback: "Right: price − 12 for each of the three prices."
+      - text: "4"
+        feedback: "Nothing is added up. A list comprehension makes a list with one result per item."
+      - text: "[14, 11, 15]"
+        feedback: "The expression before `for` (`price - 12`) is applied to each item."
+  - id: m0-reading-course-code.fstring
+    type: choice
+    prompt: "`share = 0.2974`. What does `print(f\"loss chance: {share:.1%}\")` print?"
+    choices:
+      - text: "loss chance: 29.7%"
+        correct: true
+        feedback: "Right. `%` multiplies by 100 and adds a percent sign; `.1` keeps one decimal."
+      - text: "loss chance: 0.3%"
+        feedback: "The `%` format multiplies by 100 first, so 0.2974 becomes 29.7%."
+      - text: "loss chance: {share:.1%}"
+        feedback: "The `f` before the quote makes Python fill in the braces."
+  - id: m0-reading-course-code.lambda
+    type: choice
+    prompt: "In `repeat(lambda random_generator: flip_at(random_generator, 12), times=2000)`, what is the lambda for?"
+    choices:
+      - text: "repeat calls a function with one input; the lambda is that function, with the buy price 12 filled in"
+        correct: true
+        feedback: "Right. It's a small wrapper made on the spot."
+      - text: "It runs flip_at 2000 times"
+        feedback: "repeat does the 2000 runs. The lambda only says what one run is."
+      - text: "It makes the random numbers"
+        feedback: "repeat makes a fresh random_generator and passes it in; the lambda passes it along to flip_at."

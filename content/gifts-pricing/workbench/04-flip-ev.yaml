@@ -54,3 +54,32 @@ notice: |
   Expected profit is roughly discount − fee, almost independent of volatility, but the *risk* of a single flip is set by volatility × √(hold) and resale noise. A positive-EV flip can lose money 30–40% of the time, so you judge a strategy on many flips, never one.
 
   Bots taking the best deals (p_fill) is the hidden cost: the listings you actually get to buy are the ones fast traders passed on. Module 8 makes this concrete with lemons.
+walkthrough:
+  - lines: 7
+    text: |
+      **Six sliders.** How far below value you buy (`discount`), the marketplace fee, how many days until it resells, how much the whole market moves per day, how much a single resale price wobbles, and how often you win the race against bots (`p_fill`).
+
+      Everything is measured for a gift worth 1 Gram today, so a profit of 0.05 means 5% of the gift's value.
+  - lines: 9
+    text: |
+      **One flip attempt, as a function.** Read it top to bottom:
+
+      1. `random_generator.random()` is a random number between 0 and 1. If it's above `p_fill`, a bot bought it first: no trade, profit 0.
+      2. You pay `1 - discount`.
+      3. While you hold it, the market moves. The move gets bigger the longer you hold: daily volatility × √(days).
+      4. The resale price wobbles around that new value. The `-resale_sd**2 / 2` is a small correction that keeps the *average* resale equal to the value (as the lesson 0.6 lab showed, the average of `exp(noise)` comes out a bit above 1 otherwise).
+      5. Profit is what you receive after the fee, minus what you paid.
+
+      It returns a dictionary, so `repeat` will build a table with a `filled` column and a `profit` column. `discount=discount` gives the function's input a default value: the slider's.
+  - lines: 7
+    text: |
+      **20,000 attempts.** `repeat(flip, times=20000)` runs the function 20,000 times. `results.profit[results.filled]` keeps only the profits of attempts that actually got the gift.
+
+      The prints: average profit per attempt (including the ones bots took), average per completed flip, the share of completed flips that lost money (lesson 0.3's trick), and the worst 5%: `np.quantile(..., 0.05)` is the value that 5% of flips fall below.
+  - lines: 12
+    text: |
+      **The pictures.** Two charts side by side. Left: a histogram of completed flips' profits, with a black line at zero. Everything left of the line is a losing flip.
+
+      Right: what happens to the average profit as the discount changes. `np.linspace(0, 0.4, 21)` is 21 discounts from 0 to 40%. The list comprehension runs 3,000 flips at each, using a lambda to fill in the discount (exactly lesson 0.6's pattern). The gray line is your slider's discount.
+
+      Try: raise the fee and watch the right-hand line drop by the same amount everywhere; raise volatility and watch the left histogram widen while the average barely moves.

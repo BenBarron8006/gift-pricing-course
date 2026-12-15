@@ -1,0 +1,84 @@
+title: Simulate 100,000 resales without a loop
+intro: |
+  A gift you can buy at 12 Gram usually resells around 14, give or take 25%. Simulate 100,000 possible resale prices, compute each one's profit, and measure the chance of a loss.
+predict: "Buy at 12, typical resale 14, 2% fee. Out of 100 flips like this, roughly how many lose money?"
+starter: |
+  random_generator = np.random.default_rng(1)
+  n_simulations = 100_000
+  buy_price = 12.0
+  typical_resale = 14.0
+  spread = 0.25
+
+  # 100,000 possible resale prices: 14 Gram, nudged up or down by random noise
+  noise = random_generator.normal(0, spread, n_simulations)
+  resale_prices = typical_resale * np.exp(noise)
+  print("first five resale prices:", resale_prices[:5].round(2))
+
+  # Profit of every simulated flip at once (no loop needed)
+  profits = resale_prices * (1 - FEE) - buy_price
+
+  # TODO: True where the flip lost money (profit below zero)
+  lost_money = None
+  # TODO: the share of flips that lost money (hint: the mean of a True/False array)
+  chance_of_loss = None
+
+  print(f"average profit: {profits.mean():.2f} Gram")
+  print(f"chance of a loss: {chance_of_loss}")
+  plt.hist(profits, bins=80)
+  plt.axvline(0, color="black")
+  plt.xlabel("profit (Gram)")
+  plt.show()
+check: |
+  check(lost_money is not None and len(lost_money) == n_simulations, "lost_money has one True/False per simulation")
+  check(chance_of_loss is not None and abs(chance_of_loss - (profits < 0).mean()) < 1e-12, "chance_of_loss is the share of negative profits")
+  check(chance_of_loss is not None and 0.25 < chance_of_loss < 0.35, "about 30% of these flips lose money")
+solution: |
+  random_generator = np.random.default_rng(1)
+  n_simulations = 100_000
+  buy_price = 12.0
+  typical_resale = 14.0
+  spread = 0.25
+  noise = random_generator.normal(0, spread, n_simulations)
+  resale_prices = typical_resale * np.exp(noise)
+  print("first five resale prices:", resale_prices[:5].round(2))
+  profits = resale_prices * (1 - FEE) - buy_price
+  lost_money = profits < 0
+  chance_of_loss = lost_money.mean()
+  print(f"average profit: {profits.mean():.2f} Gram")
+  print(f"chance of a loss: {chance_of_loss:.1%}")
+  plt.hist(profits, bins=80)
+  plt.axvline(0, color="black")
+  plt.xlabel("profit (Gram)")
+  plt.show()
+debrief: |
+  About 30% of these flips lose money even though the average profit is over 2 Gram. That gap between "positive on average" and "often negative" is the core of Module 1's flip lesson. You computed it with no loop: one line made 100,000 prices, one line made 100,000 profits, one line counted the losses.
+walkthrough:
+  - lines: 6
+    text: |
+      **The setup.** The first line makes a random-number generator with seed 1, so every run gives the same "random" numbers. The rest name the inputs. `100_000` is 100000 written with an underscore so you can read it.
+  - lines: 4
+    text: |
+      **100,000 resale prices in two lines.** `random_generator.normal(0, spread, n_simulations)` draws 100,000 bell-curve numbers centered on 0 with spread 0.25. `np.exp(noise)` turns each into a multiplier: 0 becomes 1.0 (no change), +0.25 becomes about 1.28, −0.25 about 0.78. Times 14 gives a price.
+
+      All of that happens to every one of the 100,000 at once. That's what an array is for.
+
+      `resale_prices[:5]` is the first five (positions 0 to 4), and `.round(2)` rounds them for printing. Run it and look at the array in "What this step made".
+  - lines: 3
+    text: |
+      **Profit of every flip.** Same formula as lesson 0.1, `received − paid`, but `resale_prices` is an array, so `profits` is an array of 100,000 profits. `FEE` is the course's 2% fee, already loaded for you.
+  - lines: 5
+    text: |
+      **Two TODOs.**
+
+      1. `profits < 0` compares every profit with zero and gives an array of True/False, True where the flip lost money.
+      2. The mean of a True/False array is the share of Trues, because True counts as 1 and False as 0.
+    hint: |
+      ```python
+      lost_money = profits < 0
+      chance_of_loss = lost_money.mean()
+      ```
+  - lines: 7
+    text: |
+      **Print and plot.** `plt.hist(profits, bins=80)` draws a histogram: it splits the profits into 80 bins and draws a bar for how many fall in each. `plt.axvline(0, ...)` draws a vertical line at zero, so everything left of it is a loss. `plt.show()` displays the picture.
+
+      Lesson 0.5 covers plotting properly. For now, look at how much of the histogram sits left of the line, and compare it with your prediction.

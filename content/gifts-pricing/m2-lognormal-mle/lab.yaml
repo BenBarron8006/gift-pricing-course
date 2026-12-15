@@ -51,3 +51,37 @@ solution: |
   plt.show()
 debrief: |
   The grid lands on the closed form with `ddof=0`: the MLE divides by $n$. The contour plot shows the likelihood is a hill; Module 4 will turn this same hill into a posterior by multiplying by a prior.
+walkthrough:
+  - lines: 3
+    text: |
+      **The data.** The first 20 Tiny Rocket sales, as log prices. `.to_numpy()[:20]` makes a plain array and keeps positions 0 to 19.
+  - lines: 4
+    text: |
+      **TODO: the log-likelihood.** It scores a guess (a center `mean_guess` and a spread `sd_guess`) by how well it explains the 20 sales: higher is better. For a bell curve, dropping parts that don't depend on the guess, it's
+
+      −n × log(σ) − (sum of squared distances from the center) ÷ (2σ²)
+
+      The first part punishes a spread that's too wide; the second punishes a center far from the sales or a spread too narrow to reach them. `**` is "to the power of", so `x ** 2` is x squared.
+    hint: |
+      ```python
+      def log_likelihood(mean_guess, sd_guess):
+          return -n_sales * np.log(sd_guess) - ((log_prices - mean_guess) ** 2).sum() / (2 * sd_guess ** 2)
+      ```
+  - lines: 4
+    text: |
+      **Score a whole grid of guesses.** 401 centers around the sales' average and 441 spreads from 0.1 to 1.2. The long line is a list comprehension *inside* a list comprehension: for each center, a row of scores for every spread. `np.array(...)` turns that into a grid with 401 rows and 441 columns.
+
+      The `if ... else None` at the end skips all this until your TODO returns a number.
+  - lines: 7
+    text: |
+      **Find the best guess.** `np.argmax` finds the position of the highest score, but counts through the grid as if it were one long list. `np.unravel_index` converts that into (row, column), and those pick the best center and spread. `best_mean = best_sd = None` sets both names to None first, in one line.
+
+      The last line compares with the textbook formulas: the plain average of the log prices, and their standard deviation. `ddof=0` divides by n and `ddof=1` by n − 1; the maximum-likelihood answer matches `ddof=0`.
+  - lines: 2
+    text: |
+      **TODO: a 90% interval for the next sale, in Gram.** Use the prediction-interval formula from skill 2.1 with your best center and spread: half-width = 1.645 × σ × √(1 + 1/n). Then turn both ends back into Gram with `np.exp`.
+    hint: |
+      ```python
+      half_width = 1.645 * best_sd * np.sqrt(1 + 1 / n_sales)
+      pi_low, pi_high = np.exp(best_mean - half_width), np.exp(best_mean + half_width)
+      ```

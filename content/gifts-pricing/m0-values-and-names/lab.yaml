@@ -1,0 +1,73 @@
+title: Your first flip, in Python
+intro: |
+  Work out the profit of one flip with names and arithmetic, then print it. No data tables yet, just numbers.
+predict: "You buy at 12 Gram and sell at 15 Gram with a 2% fee. What's your profit in Gram?"
+starter: |
+  # The numbers for one flip
+  buy_price = 12.0
+  sell_price = 15.0
+  fee = 0.02
+
+  # What you actually receive: the sale price minus the fee
+  received = sell_price * (1 - fee)
+
+  # TODO: profit = what you received minus what you paid
+  profit = None
+
+  # TODO: profit as a share of what you paid (profit divided by buy_price)
+  return_on_cost = None
+
+  print(f"received: {received} Gram")
+  print(f"profit: {profit} Gram")
+  print(f"return on cost: {return_on_cost}")
+  print("worth doing?", profit is not None and profit > 0)
+check: |
+  check(profit is not None and abs(profit - 2.7) < 1e-9, "profit = received - buy_price = 2.7")
+  check(return_on_cost is not None and abs(return_on_cost - 0.225) < 1e-9, "return_on_cost = profit / buy_price = 0.225")
+solution: |
+  buy_price = 12.0
+  sell_price = 15.0
+  fee = 0.02
+  received = sell_price * (1 - fee)
+  profit = received - buy_price
+  return_on_cost = profit / buy_price
+  print(f"received: {received} Gram")
+  print(f"profit: {profit:.2f} Gram")
+  print(f"return on cost: {return_on_cost:.1%}")
+  print("worth doing?", profit > 0)
+debrief: |
+  Profit is 2.70 Gram, a 22.5% return on the 12 you paid. Try changing `fee` to 0.10 and rerunning: the profit drops to 1.50. Changing one name at the top and rerunning everything is how every lab in this course works.
+walkthrough:
+  - lines: 5
+    text: |
+      **Name the inputs.** Four lines, four names. Each says "this name is now this number". The `#` line is a comment for you; Python skips it.
+
+      Run this step and look at "What this step made": each name and the number it now holds. `12.0` is a *float* (a decimal number).
+  - lines: 3
+    text: |
+      **Compute what you receive.** Python works out the right side first: `1 - fee` is 0.98, times 15.0 is 14.7. Then it stores 14.7 under the name `received`.
+
+      This only works because `sell_price` and `fee` were created in step 1. Python reads top to bottom.
+  - lines: 3
+    text: |
+      **Your first TODO.** `None` is Python's word for "nothing here yet". The lab gives you `profit = None` so the code still runs before you've filled it in.
+
+      Replace `None` with the calculation: what you received, minus what you paid. You already have names for both.
+    hint: |
+      ```python
+      profit = received - buy_price
+      ```
+  - lines: 3
+    text: |
+      **Second TODO.** The return on cost is the profit as a fraction of what you paid: profit divided by buy_price. A result of 0.2 means 20%.
+    hint: |
+      ```python
+      return_on_cost = profit / buy_price
+      ```
+  - lines: 4
+    text: |
+      **Show the results.** Each `print(f"...")` mixes text with values: whatever is in `{...}` is replaced by that name's value.
+
+      The last line prints `True` or `False`. `profit is not None and profit > 0` reads as "profit has been filled in, and it's above zero". Until you fill in the TODOs it says False, and the other lines show `None`.
+
+      Now close the walkthrough, fill in the two TODOs in the editor and press Run.

@@ -48,3 +48,30 @@ try:
     The floor is below fair value on most settings, yet it's the listing most likely to be a trap (Module 8). Can you add a lemon to this simulation?
 notice: |
   The order book is what's *left over* after buyers picked through it, so it overstates value: survivorship bias. Sales are the honest signal of price; listings tell you about supply and asking behavior. This is why the course logs both and prices from sales.
+walkthrough:
+  - lines: 5
+    text: |
+      **Settings.** `pickiness` (k) is how strongly buyers prefer cheap listings: 0 means they don't care about price, 12 means they grab cheap ones almost immediately. `markup_spread` is how much sellers' asking prices vary. On average sellers ask about 10% over the true value (`avg_markup = 0.10`, on the log scale).
+
+      `days, listings_per_day = 30, 40` sets two names at once (lesson 0.6's unpacking).
+  - lines: 10
+    text: |
+      **Simulate a month of listings.** For each of 30 days, 40 new listings appear:
+
+      - `markup`: how far over (or under) fair value each one asks.
+      - `sell_rate`: the chance per day that it sells. `np.exp(-pickiness * markup)` makes overpriced listings sell slower and cheap ones faster.
+      - `listed_time`: a random moment during that day.
+      - `sold_time`: when it sells. `random_generator.exponential(1 / sell_rate)` is a random waiting time whose average is `1 / sell_rate` days, so a listing with a 25% daily chance waits about 4 days on average.
+
+      Each day's listings become a small table that's appended to `daily_listings`. `pd.concat(...)` stacks all 30 into one table, and `ignore_index=True` renumbers the rows 0, 1, 2, ...
+  - lines: 4
+    text: |
+      **What you'd see today.** It's now day 30. Any listing whose sell time is after today is still on the market (that's what a scraper of the order book sees). Any listing whose sell time is today or before has traded. Same filter as lesson 0.4: a True/False condition in square brackets.
+  - lines: 6
+    text: |
+      **Compare the median markup of each group.** All new listings are the sellers' real asking behavior. Sold listings are what buyers took. "Still listed" is what's left over. `:+.2f` prints a + or − sign (lesson 0.6). The cheapest still-listed markup is the "floor" people quote.
+  - lines: 8
+    text: |
+      **The picture.** `np.linspace(-0.8, 1.2, 50)` makes 50 evenly spaced bin edges, and passing the same edges to all three histograms makes their bars line up. `alpha` makes them see-through so you can see the overlaps. The black line at 0 is the true value.
+
+      Set k to 0 and the three groups match. Push k up and the still-listed group slides right of zero: what's left on the market looks expensive because buyers took the cheap ones.

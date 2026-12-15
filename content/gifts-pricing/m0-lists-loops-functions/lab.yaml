@@ -1,0 +1,90 @@
+title: A list of sales, a loop, and a pricing function
+intro: |
+  Hold ten sale prices in a list, loop over them, then write a tiny function that prices a gift as the median of its sales.
+predict: "Ten sales of one gift, one of them a 95 Gram outlier. Will the average or the middle value be closer to what most sales went for?"
+starter: |
+  prices = [14.2, 15.0, 13.8, 95.0, 14.6, 15.4, 13.9, 14.8, 15.1, 14.4]
+
+  print("number of sales:", len(prices))
+  print("first sale:", prices[0], " last sale:", prices[-1])
+  print("cheapest:", min(prices), " most expensive:", max(prices))
+
+  # A loop: look at each price and flag the unusual ones
+  for price in prices:
+      if price > 30:
+          print(f"{price} looks like an outlier")
+
+  average = sum(prices) / len(prices)
+
+  def middle_value(values):
+      """The median: sort the values and take the one in the middle."""
+      in_order = sorted(values)
+      count = len(in_order)
+      if count % 2 == 1:
+          return in_order[count // 2]
+      # TODO: with an even count, return the average of the two middle values,
+      #       which sit at positions count // 2 - 1 and count // 2
+      return None
+
+  median = middle_value(prices)
+  print(f"average: {average:.2f}   median: {median}")
+check: |
+  check(middle_value([3, 1, 2]) == 2, "odd count: the middle value")
+  check(middle_value([4, 1, 3, 2]) == 2.5, "even count: the average of the two middle values")
+  check(median is not None and abs(median - 14.7) < 1e-9, "median of the ten sales is 14.7")
+solution: |
+  prices = [14.2, 15.0, 13.8, 95.0, 14.6, 15.4, 13.9, 14.8, 15.1, 14.4]
+  print("number of sales:", len(prices))
+  print("first sale:", prices[0], " last sale:", prices[-1])
+  print("cheapest:", min(prices), " most expensive:", max(prices))
+  for price in prices:
+      if price > 30:
+          print(f"{price} looks like an outlier")
+  average = sum(prices) / len(prices)
+  def middle_value(values):
+      """The median: sort the values and take the one in the middle."""
+      in_order = sorted(values)
+      count = len(in_order)
+      if count % 2 == 1:
+          return in_order[count // 2]
+      return (in_order[count // 2 - 1] + in_order[count // 2]) / 2
+  median = middle_value(prices)
+  print(f"average: {average:.2f}   median: {median}")
+debrief: |
+  The average is 22.62, above nine of the ten sales, because one 95 Gram sale pulls it up. The median, 14.7, is what a typical sale fetched. You just wrote by hand what `np.median` does; from the next lesson on you'll use the library version, but now you know what's inside it.
+walkthrough:
+  - lines: 2
+    text: |
+      **A list of prices.** Square brackets hold ten values under one name. Run it: "What this step made" shows `prices` as a list of 10 items.
+  - lines: 4
+    text: |
+      **Asking the list questions.** `len(prices)` counts the items. `prices[0]` is the *first* item, because Python counts positions from 0. `prices[-1]` counts from the end, so it's the last item. `min` and `max` find the smallest and largest.
+
+      `print` with commas prints each piece with a space between them.
+  - lines: 5
+    text: |
+      **A loop with a decision inside.** Read it as: "for each price in prices: if that price is above 30, print a message".
+
+      The indentation tells Python what's inside what. The `if` is indented once, so it runs for every price. The `print` is indented twice, so it only runs when the condition is True. Run it: only the 95 is flagged.
+  - lines: 2
+    text: |
+      **The average.** `sum(prices)` adds the ten prices and `len(prices)` counts them, so this is the usual mean. The outlier is in there with full weight.
+  - lines: 10
+    text: |
+      **Your own function.** `def middle_value(values):` creates a function called `middle_value` with one input, `values`. Nothing inside runs yet. It runs when the next step calls it.
+
+      Inside: `sorted(values)` makes a sorted copy and `len` counts it. `count % 2` is the remainder after dividing by 2, so it's 1 when the count is odd. `count // 2` is division that drops the remainder (7 // 2 is 3), which gives the middle position of an odd-length list.
+
+      **The TODO:** with an even count (like our 10) there are two middle values. With 10 items, they're at positions 4 and 5, which are `count // 2 - 1` and `count // 2`. Return their average.
+
+      Run the step: "What this step made" shows the function, not a number, because defining it doesn't run it.
+    hint: |
+      Replace `return None` with:
+      ```python
+      return (in_order[count // 2 - 1] + in_order[count // 2]) / 2
+      ```
+  - lines: 2
+    text: |
+      **Call the function and compare.** `middle_value(prices)` runs the function with `values` set to our list, and the result is stored as `median`. Until you fill in the TODO it returns `None`.
+
+      Compare the two printed numbers with your prediction.

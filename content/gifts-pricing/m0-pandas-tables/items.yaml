@@ -1,0 +1,34 @@
+items:
+  - id: m0-pandas-tables.filter
+    type: choice
+    prompt: "What is `sales[sales.price_gram > 100]`?"
+    choices:
+      - text: "A table with only the sales above 100 Gram"
+        correct: true
+        feedback: "Right. The comparison gives True/False per row, and the brackets keep the True rows."
+      - text: "True or False: whether any sale is above 100"
+        feedback: "The comparison is True/False per row, but putting it inside `sales[...]` uses it to pick rows."
+      - text: "The prices above 100, as a list of numbers"
+        feedback: "You get whole rows (every column), not just the prices. `sales.price_gram[sales.price_gram > 100]` would give just the prices."
+  - id: m0-pandas-tables.groupby
+    type: choice
+    prompt: "`sales.groupby(\"model\").price_gram.count()` gives..."
+    choices:
+      - text: "How many sales each model has"
+        correct: true
+        feedback: "Right: one number per model."
+      - text: "The total number of sales"
+        feedback: "That would be `len(sales)`. groupby gives one answer per group."
+      - text: "The number of different models"
+        feedback: "That's `sales.model.nunique()`. Here you get a count for each model."
+  - id: m0-pandas-tables.copy
+    type: choice
+    prompt: "Why do labs write `sales[sales.collection == \"Lantern Cat\"].copy()` before adding columns?"
+    choices:
+      - text: "So the new table is independent, and adding columns to it doesn't affect `sales`"
+        correct: true
+        feedback: "Right. Without it pandas may warn that you're changing a slice of another table."
+      - text: "Filtering doesn't work without it"
+        feedback: "Filtering works fine without it; `.copy()` is about changing the result safely."
+      - text: "It makes the code faster"
+        feedback: "It's slightly slower, if anything. It's there for safety."

@@ -1,6 +1,6 @@
 # Gift pricing course
 
-A personal study site for **pricing and trading thin digital markets** (Telegram gifts): lessons, check questions with misconception feedback, spaced review, closed-book self-tests, and Python labs that run in the browser (Pyodide). Built for the 3-week winter sprint: Modules 1–4 and 8 of a 9-module self-study course.
+A personal study site for **pricing and trading thin digital markets** (Telegram gifts): lessons, check questions with misconception feedback, spaced review, closed-book self-tests, and Python labs that run in the browser (Pyodide). Built for the 3-week winter sprint: Modules 1–4 and 8 of a 9-module self-study course, plus Module 0, the Python the labs use, for someone new to Python.
 
 - **Sandbox half:** every lab runs on a synthetic market (`data/sample_*.csv`) whose true prices are known, so checks can tell you whether a method recovered the truth.
 - **Real half:** import your own logger CSVs on the Data page. They're stored only in your browser (IndexedDB) and never uploaded.
@@ -54,6 +54,12 @@ This serves the site and answers each question with `claude -p` (Sonnet or Haiku
 
 Every lab, solution and Workbench page has an **Explain code** button. It shows the code with each name, keyword and symbol clickable: libraries, functions and methods come from `content/glossary.yaml` (plain-English notes), and your own variables show the lines where they're set. Clicking a line number asks the tutor to explain that line piece by piece.
 
+## Walkthroughs
+
+Labs and Workbench experiments have a **Walk me through it** button. It shows the code a few lines at a time with a plain-English explanation of each step, runs everything up to that step, and shows what each new name holds afterwards ("What this step made"). TODO steps open in an editor so you can fill them in right there, with an optional "Show the answer for this step"; later steps use your version, and **Copy my walkthrough code into the editor** moves it into the lab. Your own Workbench files get the same view, split automatically at blank lines, without written explanations.
+
+Written walkthroughs live in the YAML as `walkthrough:` (a list of `lines`, `text` and optional `hint`). The build checks that the steps cover the code exactly, that each step is complete Python on its own, and that no picture is split across steps.
+
 ## Content
 
 Content follows Open StudyQuest's D5 layout (one folder per skill) so it can be ported later:
@@ -65,7 +71,7 @@ content/gifts-pricing/<skill-id>/
   lesson.md      intuition → formula → worked example → "how is this useful?"
   items.yaml     check questions; answer specs + misconceptions with feedback
   generator.js   seeded question variants (optional)
-  lab.yaml       predict prompt, starter, check, solution, debrief
+  lab.yaml       predict prompt, starter, check, solution, debrief, walkthrough
 content/gifts-pricing/workbench/NN-<id>.yaml   Workbench experiments
 ```
 

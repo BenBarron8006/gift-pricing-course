@@ -1,0 +1,70 @@
+title: Explore the sales table
+intro: |
+  Look at the course's sales table, filter it to one collection, add a log-price column, and find the median price of each model.
+predict: "Lantern Cat has about 30 models. Will the most expensive model's median price be closer to 2×, 5× or 20× the cheapest model's?"
+starter: |
+  print("rows and columns:", sales.shape)
+  print(sales.head())
+
+  # Keep only one collection's sales
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  print("Lantern Cat sales:", len(collection_sales))
+
+  # A new column, computed for every row at once
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+
+  # TODO: the median price_gram of each model (group by "model")
+  median_by_model = None
+
+  if median_by_model is not None:
+      in_order = median_by_model.sort_values()
+      print("cheapest models:")
+      print(in_order.head(3))
+      print("most expensive models:")
+      print(in_order.tail(3))
+      print(f"most expensive / cheapest: {in_order.iloc[-1] / in_order.iloc[0]:.1f}x")
+check: |
+  _m = sales[sales.collection == "Lantern Cat"].groupby("model").price_gram.median()
+  check(median_by_model is not None and len(median_by_model) == len(_m), "one median per model")
+  check(median_by_model is not None and np.allclose(median_by_model.sort_index().to_numpy(), _m.sort_index().to_numpy()), "medians match")
+solution: |
+  print("rows and columns:", sales.shape)
+  print(sales.head())
+  collection_sales = sales[sales.collection == "Lantern Cat"].copy()
+  print("Lantern Cat sales:", len(collection_sales))
+  collection_sales["log_price"] = np.log(collection_sales.price_gram)
+  median_by_model = collection_sales.groupby("model").price_gram.median()
+  in_order = median_by_model.sort_values()
+  print("cheapest models:")
+  print(in_order.head(3))
+  print("most expensive models:")
+  print(in_order.tail(3))
+  print(f"most expensive / cheapest: {in_order.iloc[-1] / in_order.iloc[0]:.1f}x")
+debrief: |
+  Model alone moves the price several-fold inside one collection, which is why Module 3 prices attributes separately. `.sort_values()` sorts a Series by its values, `.head(3)`/`.tail(3)` take the first or last three, and `.iloc[0]` is "the item at position 0" (`.iloc` is how you index a Series by position).
+walkthrough:
+  - lines: 3
+    text: |
+      **Look first.** `sales.shape` is (rows, columns). `sales.head()` prints the first five rows so you can see what each column holds: when the sale happened (`ts`), the collection, the model, backdrop and symbol, the mint number, and the price in Gram.
+
+      Run it and read the table. "What this step made" is empty because this step only looks.
+  - lines: 4
+    text: |
+      **Filter to one collection.** Read it inside out. `sales.collection == "Lantern Cat"` gives True/False for every row. `sales[...]` keeps the True rows. `.copy()` makes it a separate table so the next step can add a column to it safely.
+
+      Run it: `collection_sales` is a table with the same columns but fewer rows.
+  - lines: 3
+    text: |
+      **Add a column.** `np.log(...)` of the whole price column computes the log of every price, and `collection_sales["log_price"] = ...` stores the result as a new column. Module 1 explains why log prices matter. For now, see that a column was added: the table shown below has one more column at the end.
+  - lines: 3
+    text: |
+      **TODO: one median per model.** Use the groupby pattern: group the rows by `"model"`, take the `price_gram` column, take its median.
+    hint: |
+      ```python
+      median_by_model = collection_sales.groupby("model").price_gram.median()
+      ```
+  - lines: 7
+    text: |
+      **Sort and compare.** `if median_by_model is not None:` skips the block until you've filled in the TODO.
+
+      `.sort_values()` sorts the medians from cheapest to most expensive. `.head(3)` and `.tail(3)` are the first and last three. `.iloc[0]` is the item at position 0 (the cheapest) and `.iloc[-1]` the last (the most expensive), so the final line prints how many times pricier the top model is. Compare it with your prediction.

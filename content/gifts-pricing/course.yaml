@@ -60,6 +60,30 @@ sandbox_starter: |
   plt.xlabel("log price (Gram)"); plt.legend(); plt.show()
 
 modules:
+  - id: m0
+    num: "0"
+    title: Python for this course
+    days: "before day 1 (about 4 hours)"
+    intro: |
+      Every lab in this course is Python. This module teaches only the Python the labs use, on gift-pricing examples, so the later code reads as steps you recognize instead of noise. Each lab has a **Walk me through it** button: it shows the code a few lines at a time, explains each piece, runs just that piece, and shows you what each new name now holds. Use it on every lab here, and on any later lab whenever code looks unfamiliar.
+    learn: |
+      - Optional, if you want more practice: the official [Python tutorial](https://docs.python.org/3/tutorial/index.html) sections 3–5, and [NumPy for absolute beginners](https://numpy.org/doc/stable/user/absolute_beginners.html). The lessons here are enough to start Module 1.
+    milestone: |
+      Open any Module 1 lab, press **Walk me through it**, and read each step before you run it. If a line still makes no sense after its step, press **Ask the tutor about this step**. When you can say in one sentence what each step does, you're ready.
+    skills: [m0-values-and-names, m0-lists-loops-functions, m0-numpy-arrays, m0-pandas-tables, m0-plots, m0-reading-course-code]
+    selftest:
+      - prompt: "What's the difference between `prices = [14, 15, 40]` and `prices = np.array([14, 15, 40])`, and why do the labs use the second?"
+        model_answer: |
+          The first is a plain Python **list**; the second is a NumPy **array**. Math on an array applies to every item at once (`prices * 0.98` gives three prices after the fee), while on a list it's an error or does something else. Labs use arrays because they simulate thousands of prices and an array handles them without writing a loop. Key points: **array = math on every item**, **no loop needed**.
+      - prompt: "Explain in words what `sales[sales.collection == \"Ice Comet\"].groupby(\"model\").price_gram.median()` gives."
+        model_answer: |
+          Read it left to right. `sales.collection == "Ice Comet"` is True/False for every row; `sales[...]` keeps the Ice Comet rows. `.groupby("model")` splits them into one group per model, `.price_gram` takes the price column, and `.median()` takes each group's median. The result is **one median price per Ice Comet model**. Key points: **filter rows**, **group**, **one answer per group**.
+      - prompt: "What does `(profits < 0).mean()` measure, and why does that work?"
+        model_answer: |
+          The **share of simulated flips that lost money**. `profits < 0` is an array of True/False, one per flip. True counts as 1 and False as 0, so the mean is (number of losses) ÷ (number of flips). Key points: **True/False array**, **mean = share of Trues**.
+      - prompt: "In `repeat(lambda random_generator: flip_at(random_generator, 12), times=2000)`, what does each part do?"
+        model_answer: |
+          `repeat` runs one random trial 2,000 times with fresh random numbers and collects the results. It needs a function with one input, `random_generator`. The **lambda** is a tiny function made on the spot that takes that input and calls `flip_at` with buy price 12 filled in. Key points: **repeat = many runs**, **lambda = the one run, with extra inputs filled in**.
   - id: m1
     num: "1"
     title: Data and distributions

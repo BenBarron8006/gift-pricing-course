@@ -1,0 +1,7 @@
+id: m0-plots
+title: "0.5 Plots: seeing the numbers"
+est_minutes: 35
+kind: python
+prereqs: [m0-pandas-tables]
+sources:
+  - {label: "Matplotlib: quick start guide", url: "https://matplotlib.org/stable/users/explain/quick_start.html"}

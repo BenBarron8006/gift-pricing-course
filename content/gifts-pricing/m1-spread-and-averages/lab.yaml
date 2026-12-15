@@ -42,3 +42,24 @@ solution: |
   plt.show()
 debrief: |
   Each 4× in data halves the spread, matching $\sigma/\sqrt n$ almost exactly. Notice the n = 4 histogram already looks bell-shaped even though single prices are skewed: that's the CLT.
+walkthrough:
+  - lines: 4
+    text: |
+      **Set up.** Take Velvet Rose's log prices as a plain NumPy array (`.to_numpy()`). `spread_of_one_sale` is how much a single sale wobbles. Then a random-number generator with seed 0.
+  - lines: 8
+    text: |
+      **TODO, inside a loop.** For each sample size (4, 16, 64, 256), you want to know: if I average that many random sales, how much does the average itself wobble?
+
+      1. `random_generator.choice(log_price, size=(2000, sample_size), replace=True)` draws a grid of sales: 2,000 rows, each a sample of `sample_size` sales picked from the real ones (repeats allowed).
+      2. `.mean(axis=1)` averages each row, giving 2,000 averages.
+      3. `.std()` of those is the wobble. Append it in place of `None`.
+
+      Remember the two lines inside the loop are indented by four spaces.
+    hint: |
+      ```python
+          sample_means = random_generator.choice(log_price, size=(2000, sample_size), replace=True).mean(axis=1)
+          observed_sd.append(sample_means.std())
+      ```
+  - lines: 3
+    text: |
+      **Compare with the √n rule.** The list comprehension predicts each wobble as σ/√n. The loop walks three lists at once with `zip` and prints them side by side. `{sample_size:4d}` prints a whole number in 4 characters so the columns line up, and `:.4f` is 4 decimals. If you did the TODO right, observed and predicted nearly match: 4× the sales, half the wobble.

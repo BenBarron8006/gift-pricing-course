@@ -1,0 +1,89 @@
+title: Which buy prices still make money?
+intro: |
+  A gift resells around 14 Gram, give or take 25%. Write one flip as a function, use `repeat` to run it 2,000 times, then do that for several buy prices at once and find the highest buy price that still makes money on average.
+predict: "Typical resale is 14 and the fee is 2%. What's the highest whole-number buy price that still makes a profit on average: 12, 13, 14 or 15?"
+starter: |
+  def flip_at(random_generator, buy_price):
+      """One flip: a random resale price, minus the fee and what we paid."""
+      resale_price = 14 * np.exp(random_generator.normal(0, 0.25))
+      return resale_price * (1 - FEE) - buy_price
+
+  # repeat() calls a function with one input (random_generator), 2,000 times.
+  # The lambda is that function: it calls flip_at with buy_price 12 filled in.
+  profits_at_12 = repeat(lambda random_generator: flip_at(random_generator, 12), times=2000, seed=1)
+  print(f"buy at 12: average profit {profits_at_12.mean():.2f} Gram")
+
+  # A list comprehension: the same thing for each buy price, collected in a list
+  buy_prices = [10, 11, 12, 13, 14, 15]
+  average_profits = [repeat(lambda random_generator: flip_at(random_generator, buy_price), times=2000, seed=1).mean() for buy_price in buy_prices]
+
+  # zip walks the two lists side by side; unpacking names each pair
+  for buy_price, average_profit in zip(buy_prices, average_profits):
+      print(f"buy at {buy_price}: average profit {average_profit:+.2f} Gram")
+
+  # TODO: the highest buy price whose average profit is above zero
+  highest_profitable_price = None
+  print("highest buy price that still makes money:", highest_profitable_price)
+
+  plt.plot(buy_prices, average_profits, marker="o")
+  plt.axhline(0, color="black")
+  plt.xlabel("buy price (Gram)")
+  plt.ylabel("average profit (Gram)")
+  plt.show()
+check: |
+  check(highest_profitable_price is not None, "highest_profitable_price is filled in")
+  check(highest_profitable_price == 14, "the highest buy price with a positive average profit is 14")
+solution: |
+  def flip_at(random_generator, buy_price):
+      """One flip: a random resale price, minus the fee and what we paid."""
+      resale_price = 14 * np.exp(random_generator.normal(0, 0.25))
+      return resale_price * (1 - FEE) - buy_price
+  profits_at_12 = repeat(lambda random_generator: flip_at(random_generator, 12), times=2000, seed=1)
+  print(f"buy at 12: average profit {profits_at_12.mean():.2f} Gram")
+  buy_prices = [10, 11, 12, 13, 14, 15]
+  average_profits = [repeat(lambda random_generator: flip_at(random_generator, buy_price), times=2000, seed=1).mean() for buy_price in buy_prices]
+  for buy_price, average_profit in zip(buy_prices, average_profits):
+      print(f"buy at {buy_price}: average profit {average_profit:+.2f} Gram")
+  highest_profitable_price = max([buy_price for buy_price, average_profit in zip(buy_prices, average_profits) if average_profit > 0])
+  print("highest buy price that still makes money:", highest_profitable_price)
+  plt.plot(buy_prices, average_profits, marker="o")
+  plt.axhline(0, color="black")
+  plt.xlabel("buy price (Gram)")
+  plt.ylabel("average profit (Gram)")
+  plt.show()
+debrief: |
+  Buying at 14 still makes about 0.12 Gram on average, even though 14 is the *typical* resale and you pay a 2% fee. That's because the typical (median) resale is 14 but the *average* resale is a bit higher: the random multiplier `np.exp(noise)` stretches upward more than downward. Module 1 covers this gap between median and mean. At 15 you lose money on average.
+
+  Notice the line on the plot is perfectly straight. Every buy price used `seed=1`, so every one saw the same 2,000 resale prices, and raising the buy price by 1 lowers every profit by exactly 1.
+walkthrough:
+  - lines: 5
+    text: |
+      **One flip, as a function.** `flip_at` takes two inputs: a random-number generator (to make the random resale price) and the buy price. The second line in quotes is a docstring, a note saying what the function does. The rest is lesson 0.3's resale price and lesson 0.1's profit formula.
+
+      Running this step only *defines* the function, so nothing prints. "What this step made" shows `flip_at` and its inputs.
+  - lines: 5
+    text: |
+      **repeat plus a lambda.** `repeat(...)` wants a function it can call with just one input, `random_generator`. `flip_at` needs two. The lambda bridges them: `lambda random_generator: flip_at(random_generator, 12)` is a tiny function that takes the one input and calls `flip_at` with 12 filled in.
+
+      `repeat` runs it 2,000 times and gives back an array of 2,000 profits. The f-string prints its mean with 2 decimals (`:.2f`).
+  - lines: 4
+    text: |
+      **A list comprehension.** Read the long line from the `for` at the end: "for each buy_price in buy_prices, run repeat with that buy price and take the mean". The result is a list of six averages, one per buy price.
+
+      It's the same as writing a loop that starts with an empty list and appends each average. Compare `average_profits` below with the list of prices.
+  - lines: 4
+    text: |
+      **zip and unpacking.** `zip(buy_prices, average_profits)` hands over one pair per turn: (10, its average), (11, its average), and so on. `for buy_price, average_profit in ...` gives the two halves of each pair their own names. `:+.2f` prints a + or − sign, so losses stand out.
+  - lines: 4
+    text: |
+      **TODO.** You want the largest buy price whose average profit is above zero. Two ways:
+
+      - A loop: start with `highest_profitable_price = None`, walk the pairs with zip, and whenever `average_profit > 0`, set it to that `buy_price` (the prices are in increasing order, so the last one kept is the highest).
+      - One line: a list comprehension with an `if` filter, inside `max(...)`.
+    hint: |
+      ```python
+      highest_profitable_price = max([buy_price for buy_price, average_profit in zip(buy_prices, average_profits) if average_profit > 0])
+      ```
+  - lines: 5
+    text: |
+      **A line plot.** `plt.plot(x, y, marker="o")` draws the six averages joined by a line, with a dot at each. `plt.axhline(0)` is a horizontal line at zero profit. Where the line crosses zero is the break-even buy price.

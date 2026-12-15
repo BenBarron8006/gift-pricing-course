@@ -54,3 +54,23 @@ solution: |
   print("median log-price shift, test vs train:", round(test_sales.log_price.median() - predicted_log_price, 3))
 debrief: |
   Test coverage comes in under 90%, and the daily plot shows it sliding. The last line says why: the collection's price level moved between training and test. Conformal did its job; the *market* broke exchangeability. Try `predicted_log_price = calibration_sales.log_price.median()` (a more recent center) and see how much coverage recovers. That reuses the calibration data, so treat it as a diagnostic, not a valid interval. Then do the milestone: three intervals per collection on your data, written down today, graded next week.
+walkthrough:
+  - lines: 7
+    text: |
+      **Three time slices.** Lantern Cat sales with log price and a `day` number (counted as in skill 2.1). Days 0–29 train the "model", days 30–44 calibrate the interval, days 45 on grade it. Each slice is lesson 0.4's filter.
+  - lines: 6
+    text: |
+      **Two TODOs: the conformal interval.** The "model" is just the training median. `calibration_errors` is how far each calibration sale landed from it, sorted from smallest to largest.
+
+      1. `rank_k` is which error to use: round (n + 1) × 0.9 *up* with `np.ceil`, then make it a whole number with `int(...)`.
+      2. The half-width is the `rank_k`-th smallest error. Positions start at 0, so that's position `rank_k - 1`.
+    hint: |
+      ```python
+      rank_k = int(np.ceil((n_calibration + 1) * 0.9))
+      interval_half_width = calibration_errors[rank_k - 1]
+      ```
+  - lines: 10
+    text: |
+      **Grade it on days 45 on.** Coverage is the share of test sales within the half-width of the prediction. Then day by day: `.assign(inside=...)` adds a True/False column without changing `test_sales`, `.groupby("day").inside.mean()` gives each day's share, and pandas' `.plot` draws it, with the dashed line at the 90% target.
+
+      If coverage falls short and drifts down across the days, prices moved after the model was fitted. Conformal's 90% promise assumes the future looks like the calibration days.

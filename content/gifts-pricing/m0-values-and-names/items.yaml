@@ -1,0 +1,40 @@
+items:
+  - id: m0-values-and-names.order
+    type: numeric
+    prompt: |
+      What does this print?
+      ```python
+      price = 10
+      price = price * 2
+      price = price - 3
+      print(price)
+      ```
+    answer:
+      value: 17
+      tol: 0.01
+      misconceptions:
+        - {value: 10, tol: 0.01, feedback: "Each line *replaces* the value of `price`. After line 2 it's 20, after line 3 it's 17."}
+        - {value: 7, tol: 0.01, feedback: "Line 2 runs before line 3: 10 × 2 = 20 first, then 20 − 3 = 17."}
+    explanation: "`=` means 'is now'. price is now 10, then 10 × 2 = 20, then 20 − 3 = 17."
+  - id: m0-values-and-names.equals
+    type: choice
+    prompt: "Which line asks whether the sale price equals 15, without changing it?"
+    choices:
+      - text: "`sell_price == 15`"
+        correct: true
+        feedback: "Right. Two equals signs compare and give True or False."
+      - text: "`sell_price = 15`"
+        feedback: "One `=` stores 15 in sell_price. It doesn't ask anything."
+      - text: "`15 = sell_price`"
+        feedback: "That's an error: the name must be on the left of a single `=`."
+  - id: m0-values-and-names.fstring
+    type: choice
+    prompt: "`share = 0.375`. What does `print(f\"{share:.0%} of flips lost money\")` show?"
+    choices:
+      - text: "38% of flips lost money"
+        correct: true
+        feedback: "Right. `.0%` multiplies by 100, rounds to no decimals and adds a % sign."
+      - text: "0.375 of flips lost money"
+        feedback: "The `:.0%` after the name changes how it's shown: as a percent."
+      - text: "{share:.0%} of flips lost money"
+        feedback: "The `f` before the quotes makes Python fill in the braces."

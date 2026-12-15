@@ -92,3 +92,25 @@ solution: |
   print(f"all thin: RMSE raw {rmse_raw_all:.3f}, pooled {rmse_pooled_all:.3f}; PPI coverage {cover_ppi_all:.1%}")
 debrief: |
   Pooling cuts error on thin backdrops in every collection, but only by about 3–10%, much less than the simulation in 4.2 suggested. Why: single-sale noise (σ ≈ 0.25) is a big part of any next-sale error, and real premiums aren't perfectly normal around one mean (rarer backdrops are systematically pricier; try centering the prior on a rarity regression, as 4.2 described). The posterior predictive intervals land near 90% coverage. That honest gap between textbook and data is the reason the milestone compares models on *your* data before you trust either.
+walkthrough:
+  - lines: 30
+    text: |
+      **One long loop, once per collection, with three TODOs.** It's long, but each piece is from an earlier skill:
+
+      1. **Residuals** (skill 4.3): remove model, symbol, day and mint effects; `r` is what's left for the backdrop to explain.
+      2. **Split by time:** the first week to learn from, later sales to predict.
+      3. **Estimate σ and τ** from the first week (skill 4.3). The `variance` grid has one row per τ guess and one column per backdrop, so all 600 guesses are scored at once.
+      4. **Predict every later sale's residual.** `n` and `raw` look up each sale's backdrop count and average from week one (`.map`); a backdrop never seen gets 0 sales and the overall average.
+      5. **TODOs:** the pooled prediction (shrink `raw` toward `overall_mean`), the posterior variance `V` of the premium, and the predictive half-width, which adds the sale's own noise to `V`.
+      6. Keep the later sales whose backdrop had fewer than 5 week-one sales. After the loop, `pd.concat` stacks the collections.
+    hint: |
+      ```python
+          later_sales["pooled"] = overall_mean + shrink_weight * (later_sales.raw - overall_mean)
+          later_sales["V"] = 1 / (1 / estimated_tau**2 + later_sales.n / sale_noise_sd**2)
+          later_sales["ppi_half"] = 1.645 * np.sqrt(later_sales.V + sale_noise_sd**2)
+      ```
+  - lines: 11
+    text: |
+      **Score it on thin backdrops.** `.groupby("collection").apply(...)` runs the lambda on each collection's rows and builds a small table: number of sales, the RMSE of raw and pooled predictions, and how often each interval caught the sale. `.astype(float)` is there because the TODO columns started out as None.
+
+      Pooled should have the lower RMSE over all thin sales, though not necessarily in every collection, and the posterior predictive interval (`cover_ppi`) should catch about 90% overall.

@@ -45,3 +45,32 @@ try:
     Change the seed in `default_rng(0)` a few times at n = 15. The bootstrap answer moves with your sample; reality doesn't. That's its main limit with thin data.
 notice: |
   The bootstrap treats your sample as a stand-in for the market. That works for smooth statistics (mean, median, middle quantiles) once n isn't tiny. It fails for statistics driven by the extremes (max, the 99th percentile, the floor), because your sample has no values beyond its own edges. For thin gifts, it also inherits whatever luck your few sales had.
+walkthrough:
+  - lines: 4
+    text: |
+      **Settings.** How many sales you have, which summary you care about (the dropdown), and how many times the bootstrap will resample.
+  - lines: 5
+    text: |
+      **Pick the summary to compute.** This is a dictionary of four small functions (lambdas, lesson 0.6), one per choice, and `[statistic]` at the end picks the one the dropdown names. So `compute_statistic` *is* the median function, or the mean function, and so on.
+
+      `axis=-1` means "compute it along each row". That lets one call handle 2,000 samples at once when they're stacked as 2,000 rows.
+  - lines: 3
+    text: |
+      **The market.** `draw_sales` makes fake sale prices around 20 Gram with heavy tails (the t distribution from the sqrt-n experiment: mostly calm, a few wild sales). `size` can be one number (that many sales) or a shape like `(2000, 15)` (2,000 rows of 15 sales).
+  - lines: 3
+    text: |
+      **The one sample you actually have.** In real life you only get this: `n_sales` sales. Everything after this tries to answer "how much would my median have come out different if I'd seen a different set of sales?"
+  - lines: 5
+    text: |
+      **The bootstrap and the truth.**
+
+      - **Bootstrap:** `random_generator.choice(sample, size=(n_resamples, n_sales))` makes 2,000 new samples by picking from *your* sales at random, with repeats allowed. Computing the statistic on each gives 2,000 values. Their spread is the bootstrap's guess at how much your estimate could vary.
+      - **Reality:** only possible because this is a simulation. Draw 2,000 genuinely new samples from the market and compute the statistic on each. Their spread is the right answer.
+  - lines: 5
+    text: |
+      **Compare the two spreads.** If the bootstrap works, the two standard deviations are close. The last line counts how many *different* values the bootstrap produced. With a median of 15 sales, it can only ever be one of your 15 prices (or a midpoint), so there are few distinct values. With "max" it's worse: the bootstrap max can never exceed your own max.
+  - lines: 5
+    text: |
+      **The picture.** Two overlaid histograms of "estimate minus its center": the bootstrap's in one color, reality's in the other. `density=True` scales each histogram so its total area is 1, so they're comparable even though they come from different centers.
+
+      Try "median" or "mean" with 50+ sales: the two spreads nearly match. Try "max": the bootstrap is far too narrow at any sample size, because it can't go past your own highest sale.

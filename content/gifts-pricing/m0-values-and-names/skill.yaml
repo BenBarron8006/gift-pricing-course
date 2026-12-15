@@ -1,0 +1,7 @@
+id: m0-values-and-names
+title: "0.1 Values, names and printing"
+est_minutes: 30
+kind: python
+prereqs: []
+sources:
+  - {label: "Python tutorial: an informal introduction", url: "https://docs.python.org/3/tutorial/introduction.html"}

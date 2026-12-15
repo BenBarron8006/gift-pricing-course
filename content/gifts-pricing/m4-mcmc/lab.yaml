@@ -86,3 +86,36 @@ solution: |
   plt.show()
 debrief: |
   With 40 backdrops, τ's credible interval is wide, which is the honest answer, and empirical Bayes would have hidden it. The trace plot should look like a fuzzy caterpillar with no long trends; if it drifts, the chain hasn't mixed. The thinnest backdrop's posterior mean sits between its raw average and 0. Now do the same in PyMC on your repo and compare.
+walkthrough:
+  - lines: 6
+    text: |
+      **40 fake backdrops**, built as in skill 4.2 but smaller, with true τ = 0.2.
+  - lines: 7
+    text: |
+      **How believable is a τ?** `log_posterior` scores a guess, written as log τ so the sampler can't step below 0. It adds skill 4.3's marginal likelihood and a prior that says τ is probably under about 1. The `+ log_tau` at the end is a small correction needed because we sample log τ instead of τ itself; you don't need to follow why.
+  - lines: 3
+    text: |
+      **Sampler settings.** 20,000 steps of size 0.4, starting at τ = 0.3. One line sets two names at a time (lesson 0.6). `np.empty(n)` makes an array to fill in later.
+  - lines: 10
+    text: |
+      **Two TODOs: the Metropolis loop** (the Workbench's Metropolis experiment):
+
+      1. Propose a nearby value: current + step size × a bell-curve draw.
+      2. Accept it if log(a random number between 0 and 1) is less than (proposal's score − current score). Better proposals are always accepted; worse ones only sometimes.
+
+      `if proposal is None: break` stops the loop until you fill in TODO 1. After the loop, `tau_draws` drops the first 2,000 steps (burn-in) and turns log τ back into τ.
+    hint: |
+      ```python
+          proposal = current + step_size * random_generator.standard_normal()
+      ```
+      and
+      ```python
+          if np.log(random_generator.uniform()) < proposal_log_post - current_log_post:
+      ```
+  - lines: 15
+    text: |
+      **Use the draws.** The acceptance rate, and τ's median and 90% interval.
+
+      Then each backdrop's premium: for every τ draw, shrink each backdrop's average with that τ's weight (skill 4.2), plus a bit of randomness for the leftover uncertainty. `tau_draws[:, None]` makes the grid one row per τ draw, one column per backdrop. The print compares the thinnest backdrop's raw average, posterior mean and truth.
+
+      Left picture: the trace (should look like fuzzy noise). Right: the posterior of τ, with the true 0.2 in red.

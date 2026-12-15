@@ -68,3 +68,34 @@ try:
     Compare the two "best k" lines at volatility 0.15. If random CV picks a different k than walking forward, CV didn't just misreport the error, it picked the wrong settings.
 notice: |
   Random CV lets the method peek at sales from just after each test sale, information you'll never have when trading. In a market that moves, that makes every method look better than it is, and it flatters methods that average over long stretches of time the most. Split by time, or better, walk forward one day at a time, which is what Module 8 does.
+walkthrough:
+  - lines: 4
+    text: |
+      **Settings.** How much the market moves day to day, how noisy single sales are, and the pricing method's one setting: how many neighboring sales it uses (k).
+  - lines: 4
+    text: |
+      **A fake market with drift.** One model, 60 days. `time_in_days` converts each sale's timestamp into days since the first sale (`.dt.total_seconds()` gives seconds, and 86,400 seconds is a day).
+  - lines: 6
+    text: |
+      **The pricing method.** To price a sale, find the k sales closest to it in time and take their median log price.
+
+      `new_times[:, None] - train_times[None, :]` makes a grid: one row per sale to price, one column per known sale, each cell the time gap. `np.argsort(gap, axis=1)` sorts each row by gap and gives positions, and `[:, :n_neighbours]` keeps the first k positions in each row: the nearest sales.
+  - lines: 2
+    text: |
+      **Random folds.** Give every sale a random number 0–4. Random 5-fold cross-validation will hide one group at a time and test on it.
+  - lines: 9
+    text: |
+      **Score 1: random cross-validation.** For each fold, train on the other 4 groups and test on this one, then average the errors. The catch: a hidden sale from Tuesday has known sales from Monday *and Wednesday* around it. The method gets to peek at the future.
+  - lines: 10
+    text: |
+      **Score 2: walk forward.** What really happens: for each day from 30 to 59, use only sales before that day to price that day's sales. No peeking.
+
+      `np.concatenate(errors)` joins the daily lists of errors into one long array before averaging.
+  - lines: 4
+    text: |
+      **Compare the two scores** at your slider's k. The last part is how much random CV understates the real error, as a percent.
+  - lines: 12
+    text: |
+      **Both scores for several k.** Two list comprehensions score every k both ways, and `np.argmin` finds the position of the smallest error (so `k_values[...]` is the best k by each score). The plot puts both curves together.
+
+      Raise volatility: random CV still looks calm while walk-forward error climbs. If the two "best k" differ, CV didn't just misreport the error, it picked the wrong setting. Turn volatility to 0 and the curves almost meet, because there's no future level to peek at.

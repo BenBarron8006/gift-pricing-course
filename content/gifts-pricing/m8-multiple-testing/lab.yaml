@@ -61,3 +61,36 @@ solution: |
   plt.show()
 debrief: |
   Pure noise produced a best strategy with an annualized Sharpe in the 2–3 range over four months, the kind of number that gets people to wire money. Deflation brings it back to "consistent with luck". The histogram is the distribution of best-of-40 Sharpes with zero skill: that's the bar your real result has to clear, and why you log every variant.
+walkthrough:
+  - lines: 5
+    text: |
+      **Tools.** `NormalDist` from Python's standard library gives bell-curve functions: `.cdf(x)` is the chance of being below x, and `.inv_cdf(p)` goes the other way. `EULER_GAMMA` is a constant that appears in the formula below; just treat it as a number.
+  - lines: 5
+    text: |
+      **40 strategies with no edge, keep the best.** Each row of `daily_returns` is one strategy's 120 days of pure-noise returns. Its Sharpe ratio is mean ÷ spread (per day here). `np.argmax` picks the best one. Times √365 converts a daily Sharpe to a yearly one, the number people usually quote. None has any edge, yet the best one's yearly Sharpe looks impressive.
+  - lines: 3
+    text: |
+      **TODO: how good should the best of N look by luck alone?** The formula gives the expected maximum of N pure-noise Sharpe ratios, in units of their spread. Copy it from the comment, using `normal_dist.inv_cdf`.
+    hint: |
+      ```python
+          return (1 - EULER_GAMMA) * normal_dist.inv_cdf(1 - 1 / n_strategies) + EULER_GAMMA * normal_dist.inv_cdf(1 - 1 / (n_strategies * np.e))
+      ```
+  - lines: 2
+    text: |
+      **TODO: the luck benchmark.** The spread of the 40 Sharpes you measured, times the factor from the previous step. A strategy has to beat this to show any evidence of skill.
+    hint: |
+      ```python
+      luck_benchmark = sharpe.std(ddof=1) * expected_max_factor(n_strategies)
+      ```
+  - lines: 6
+    text: |
+      **TODO: the deflated Sharpe ratio.** It's the probability that the strategy's true Sharpe beats the luck benchmark. It accounts for how many days you tested and for lopsided or fat-tailed returns (`skew` and `kurtosis`, computed for you). Copy the formula from the comment; `np.sqrt` is the square root.
+
+      Below 0.5 means "more likely luck than skill"; people usually want 0.95.
+    hint: |
+      ```python
+          return normal_dist.cdf((sharpe_observed - luck_benchmark) * np.sqrt(n_days - 1) / np.sqrt(1 - skew * sharpe_observed + (kurtosis - 1) / 4 * sharpe_observed**2))
+      ```
+  - lines: 6
+    text: |
+      **Check the formula by simulation.** Repeat the whole "40 noise strategies, keep the best" experiment 2,000 times. The long line is a list comprehension that calls a lambda right away on a fresh grid of returns: `(lambda x: ...)(grid)` makes a function and immediately uses it. The simulated average of the best should be close to the formula's number.

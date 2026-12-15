@@ -1,0 +1,37 @@
+items:
+  - id: m0-lists-loops-functions.index
+    type: numeric
+    prompt: "`prices = [14.2, 15.0, 13.8, 40.0, 14.6]`. What is `prices[3]`?"
+    answer:
+      value: 40
+      tol: 0.001
+      misconceptions:
+        - {value: 13.8, tol: 0.001, feedback: "That's the third item, `prices[2]`. Python counts from 0, so `[3]` is the fourth item."}
+    explanation: "Positions are 0, 1, 2, 3, 4. Position 3 is the fourth item, 40.0."
+  - id: m0-lists-loops-functions.loop
+    type: numeric
+    prompt: |
+      What does this print?
+      ```python
+      total = 0
+      for price in [10, 20, 30]:
+          total = total + price
+      print(total)
+      ```
+    answer:
+      value: 60
+      tol: 0.01
+      misconceptions:
+        - {value: 30, tol: 0.01, feedback: "`total` keeps growing: 0 + 10, then + 20, then + 30. It isn't reset each time round."}
+    explanation: "The loop adds each price to the running total: 10, then 30, then 60."
+  - id: m0-lists-loops-functions.def
+    type: choice
+    prompt: "A lab defines `def my_pricer(history, today): ...` and nothing else mentions `my_pricer`. When do the lines inside it run?"
+    choices:
+      - text: "Never, until some line calls `my_pricer(...)`"
+        correct: true
+        feedback: "Right. `def` only defines the function. Calling it runs it."
+      - text: "Immediately, when Python reaches the `def` line"
+        feedback: "Python just remembers the function at that point. The body runs when the function is called."
+      - text: "Once for every sale in the data"
+        feedback: "Only if some other code calls it that many times, like `walk_forward` does."

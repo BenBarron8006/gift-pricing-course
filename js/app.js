@@ -4,6 +4,7 @@ import * as py from "./py.js";
 import { renderItem, materialize } from "./quiz.js";
 import * as tutor from "./tutor.js";
 import { mountExplain } from "./explain.js";
+import { mountWalkthrough } from "./walkthrough.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const main = $("#main");
@@ -229,6 +230,32 @@ function explainToggle(code) {
   });
 }
 
+// Toggle the step-by-step walkthrough. It always walks the original code its steps were written for.
+function walkToggle(code, { getCode, steps, params, title }) {
+  const apply = (full) => {
+    if (code.value.trim() !== getCode().trim() && code.value.trim() !== full.trim()
+        && !confirm("Replace the code in the editor with your walkthrough version? Your other edits in the editor will be replaced.")) return;
+    code.value = full;
+    code.dispatchEvent(new Event("input"));
+  };
+  const btn = $("#walk");
+  const view = $("#wtview");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const on = view.hidden;
+    if (on) {
+      const src = getCode();
+      const edited = code.value.trim() !== src.trim();
+      mountWalkthrough(view, { code: src, steps, params, glossary: C.glossary, ask: tutor.askAbout, title, onApply: apply });
+      if (edited && steps?.length) view.insertAdjacentHTML("afterbegin", `<p class="muted small">This walks through the original code. Your edits in the editor are kept.</p>`);
+      py.warm();
+    }
+    view.hidden = !on;
+    btn.textContent = on ? "Close the walkthrough" : "Walk me through it";
+    btn.classList.toggle("primary", !on);
+  });
+}
+
 async function runInto(out, code, opts = {}) {
   out.innerHTML = "";
   out.classList.add("running");
@@ -311,6 +338,9 @@ function viewSkill(s) {
         ${usesTruth && store.get().dataset !== "sample" ? `<p class="warn">This lab checks your answer against the synthetic market's known truth, so switch to the sample data on the <a href="#/data">Data page</a> to run its checks.</p>` : ""}
         <label class="predict"><strong>Predict first.</strong> ${inline(lab.predict)}
           <textarea rows="2" id="predict" placeholder="Write your guess before you run anything.">${esc(store.get().predictions[s.id] || "")}</textarea></label>
+        <div class="row"><button class="primary" id="walk">Walk me through it</button>
+          <span class="muted small">${lab.walkthrough ? `${lab.walkthrough.length} steps, explained one at a time` : "one block at a time"}</span></div>
+        <div id="wtview" hidden></div>
         <textarea class="code" id="code" spellcheck="false">${esc(lab.starter)}</textarea>
         <div id="xview" hidden></div>
         <div class="row">
@@ -393,6 +423,7 @@ function viewSkill(s) {
       mountExplain($("#solx"), lab.solution || "", { glossary: C.glossary, ask: tutor.askAbout });
     });
     explainToggle(code);
+    walkToggle(code, { getCode: () => lab.starter, steps: lab.walkthrough, title: lab.title });
   }
 
   tutor.setContext("s/" + s.id, () => skillContext(s, m));
@@ -632,7 +663,9 @@ function fmt(v, step) {
   return Number(v).toFixed(Math.min(d, 4));
 }
 
-const LAB_BODY = (extraButtons = "") => `
+const LAB_BODY = (extraButtons = "", walkNote = "") => `
+  <div class="row"><button class="primary" id="walk">Walk me through it</button><span class="muted small">${walkNote}</span></div>
+  <div id="wtview" hidden></div>
   <div class="wb">
     <div class="wb-code">
       <textarea class="code" id="code" spellcheck="false"></textarea>
@@ -665,7 +698,7 @@ function viewExperiment(e) {
     <label class="predict"><strong>Predict first.</strong> ${inline(e.predict)}
       <textarea rows="2" id="predict" placeholder="Write your guess before you run anything.">${esc(store.get().predictions[predKey] || "")}</textarea></label>
     <div id="gate"></div>
-    ${LAB_BODY(`<button class="ghost" id="fork">Copy to my algorithms</button>`)}
+    ${LAB_BODY(`<button class="ghost" id="fork">Copy to my algorithms</button>`, e.walkthrough ? `${e.walkthrough.length} steps, explained one at a time` : "one block at a time")}
     ${e.try?.length ? `<h2>Try this</h2><ol class="try">${e.try.map((t) => `<li>${inline(t)}</li>`).join("")}</ol>` : ""}
     ${e.notice ? `<details id="notice" ${saved.ran ? "" : "hidden"}><summary>What's going on</summary><div class="lesson">${render(e.notice)}</div></details>` : ""}`;
   const code = $("#code");
@@ -688,6 +721,7 @@ function viewExperiment(e) {
       return false;
     },
   });
+  walkToggle(code, { getCode: () => e.code, steps: e.walkthrough, params: () => ({ ...(lab.exp[e.id]?.values || {}) }), title: e.title });
   $("#fork").addEventListener("click", () => {
     const id = "f" + Date.now().toString(36);
     store.save(() => { lab.files[id] = { name: e.title, code: code.value, values: { ...(lab.exp[e.id]?.values || {}) }, updated: new Date().toISOString() }; });
@@ -707,7 +741,7 @@ function viewLabFile(id) {
     <p class="crumbs"><a href="#/lab">Workbench</a> › My algorithms</p>
     <input type="text" id="fname" class="fname" value="${esc(f.name)}" aria-label="Name">
     <p class="muted small">Saved in this browser as you type (and in Data → Export progress). Each run starts fresh, so the sliders always give the same answer for the same settings. Data: <strong>${store.get().dataset === "sample" ? "synthetic sample" : "your data"}</strong> (<a href="#/data">change</a>).</p>
-    ${LAB_BODY(`<button class="ghost" id="delfile">Delete</button>`)}`;
+    ${LAB_BODY(`<button class="ghost" id="delfile">Delete</button>`, "one block at a time, showing what each block makes")}`;
   const code = $("#code");
   code.value = f.code;
   const touch = (patch) => store.save(() => { Object.assign(lab.files[id], patch, { updated: new Date().toISOString() }); });
@@ -720,6 +754,7 @@ function viewLabFile(id) {
     tutorKey: "lab/my/" + id,
     tutorIntro: () => `Page: the student's own algorithm in the Workbench, named "${f.name}". Not tied to one lesson.\nData loaded: ${store.get().dataset === "sample" ? "synthetic sample market (truth available as `truth`)" : "the student's own data"}.\nCourse modules: ${C.modules.map((x) => `${x.num} ${x.title}`).join("; ")}.`,
   });
+  walkToggle(code, { getCode: () => code.value, steps: null, params: () => ({ ...(lab.files[id]?.values || {}) }), title: f.name });
   $("#delfile").addEventListener("click", () => {
     if (!confirm(`Delete "${f.name}"? This can't be undone.`)) return;
     store.save(() => { delete lab.files[id]; });

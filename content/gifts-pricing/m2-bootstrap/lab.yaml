@@ -42,3 +42,27 @@ solution: |
   plt.show()
 debrief: |
   The bootstrap interval is a fine CI for the median and a terrible PI: it holds a minority of later sales. The rank interval was built for the job. If the rank interval also misses its 87.5% here, look at *when* the later sales happened: the market moved, which breaks exchangeability. That's next.
+walkthrough:
+  - lines: 4
+    text: |
+      **The data.** All Tiny Rocket prices as an array. One line names two pieces (lesson 0.6): the first 15 sales (what you know) and everything after (what you'll check against).
+  - lines: 3
+    text: |
+      **Two TODOs: bootstrap the median.**
+
+      1. `random_generator.choice(first_15_sales, size=(5000, 15), replace=True)` makes 5,000 rows, each a resample: 15 prices picked from your 15, repeats allowed.
+      2. `np.median(..., axis=1)` takes each row's median, giving 5,000 medians.
+      3. `np.percentile(boot_medians, [5, 95])` gives the values 5% and 95% of them fall below. Unpack them into two names.
+    hint: |
+      ```python
+      boot_medians = np.median(random_generator.choice(first_15_sales, size=(5000, 15), replace=True), axis=1)
+      boot_low, boot_high = np.percentile(boot_medians, [5, 95])
+      ```
+  - lines: 3
+    text: |
+      **The rank interval** from skill 2.3: the cheapest and dearest of the 15 sales. A 16th sale has 16 gaps to fall in and 14 are inside, so it should catch 87.5% of new sales.
+  - lines: 6
+    text: |
+      **Which interval holds later sales?** The bootstrap interval is about the *median*, so it's narrow and catches few single sales. The rank interval is about *one new sale*, so it's wider. `(a >= low) & (a <= high)` is "between low and high".
+
+      The last line shows a bootstrap quirk: a resampled median can only be built from your own 15 prices, so it can never go below your cheapest sale.

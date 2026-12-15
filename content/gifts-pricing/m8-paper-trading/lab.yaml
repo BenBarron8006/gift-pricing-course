@@ -114,3 +114,43 @@ solution: |
   plt.show()
 debrief: |
   It's a NO-GO only because the tax and terms check is honestly unchecked; every numeric check passes. Still read the numbers, not just the PASS lines: a DSR of about 0.8 means roughly a 1-in-5 chance the edge is luck, and \$33 on a \$500 bankroll over a month is small enough that one bad week could erase it. Passing the gate means "allowed to start small", not "proven". When your real log arrives, replace the synthetic block and rerun. If it fails, go back to the module that owns the failing check.
+walkthrough:
+  - lines: 4
+    text: |
+      **Tools:** the bell-curve functions from skill 8.3 and a random-number generator.
+  - lines: 18
+    text: |
+      **A fake paper-trading log**, standing in for yours until January.
+
+      - `coverage_log`: 400 predictions, each with a low end, a high end and the actual sale price.
+      - `trades`: 36 round trips, each with buy and sell prices in Gram and the Gram/USD rate at each end (`fx_buy`, `fx_sell`).
+      - `variant_sharpes`: the Sharpes of the 12 strategy versions you tried in backtests (needed for the luck benchmark).
+      - Your bankroll, the drawdown you'll tolerate, and whether you've checked tax and platform terms (False until you really have).
+  - lines: 6
+    text: |
+      **Five TODOs: the basic gate numbers.**
+
+      1. Coverage: the share of actual prices between low and high.
+      2. Each trade's dollar profit: (sell × (1 − fee) × sell rate) − (buy × buy rate).
+      3. Total profit: the sum.
+      4. Equity over time: start at the bankroll, then add each trade's profit as you go. `.cumsum()` is the running total, and `np.r_[a, b]` puts the starting value in front.
+      5. Max drawdown: the worst fall from a previous high, as a fraction of that high. `np.maximum.accumulate(equity)` is the highest equity so far at each point.
+    hint: |
+      ```python
+      coverage = ((coverage_log.actual >= coverage_log.pred_lo) & (coverage_log.actual <= coverage_log.pred_hi)).mean()
+      trades["pnl_usd"] = trades.sell_gram * (1 - FEE) * trades.fx_sell - trades.buy_gram * trades.fx_buy
+      total_pnl = trades.pnl_usd.sum()
+      equity = np.r_[BANKROLL, BANKROLL + trades.pnl_usd.cumsum().to_numpy()]
+      running_peak = np.maximum.accumulate(equity)
+      max_drawdown = ((running_peak - equity) / running_peak).max()
+      ```
+  - lines: 23
+    text: |
+      **Two TODOs, then the gate.** Each trade's return is its profit ÷ what it cost in dollars, and the Sharpe per trade is their mean ÷ their spread. The rest is skill 8.3's deflated Sharpe, using the 12 variants you tried.
+
+      `gate` is a dictionary of checks, each True or False. The loop prints PASS or FAIL for each, and `all(gate.values())` is True only if every check passed: GO. With the fake log, "tax and terms checked" is False, so it's NO-GO on purpose. Real money waits until every line passes on your real log.
+    hint: |
+      ```python
+      trade_returns = trades.pnl_usd / (trades.buy_gram * trades.fx_buy)
+      sharpe = trade_returns.mean() / trade_returns.std(ddof=1)
+      ```
