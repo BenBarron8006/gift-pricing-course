@@ -65,3 +65,38 @@ solution: |
       print(n_sales, "sales ->", conjugate_posterior(n_sales, 0.5))
 debrief: |
   The posterior sits between prior and likelihood, closer to whichever is narrower. With 30 sales it's at about 0.47, with 300 essentially at 0.5: the prior stops mattering once data are plentiful. That's the answer to self-test question 2.
+walkthrough:
+  - lines: 5
+    text: |
+      **The example from the lesson.** A backdrop has 3 sales whose premiums average exactly +0.5 (about 65% pricier). Each sale is noisy by 0.25. Your prior belief, before seeing them: backdrops usually have premium near 0, give or take 0.2. Line 4 shifts the three random values so their average is exactly 0.5, to match the lesson.
+  - lines: 5
+    text: |
+      **Two TODOs: the posterior on a grid.** Try 2,501 possible premiums from −1 to 1.5. For each, score it two ways (on the log scale, so scores add):
+
+      - `log_prior`: how believable it is before the sales (written for you).
+      - **TODO** `log_likelihood`: how well it explains the 3 sales. For each sale it's −0.5 × ((sale − premium) ÷ noise)², summed over sales. `observed_premiums[:, None] - premium_grid[None, :]` makes a grid with one row per sale and one column per premium, and `.sum(axis=0)` adds down the rows.
+      - **TODO** `posterior`: add the two scores, turn back with `np.exp`, and divide by the total so the 2,501 values sum to 1. Subtracting the largest score before `np.exp` avoids numbers too big or small for the computer.
+    hint: |
+      ```python
+      log_likelihood = (-0.5 * ((observed_premiums[:, None] - premium_grid[None, :]) / sale_noise_sd) ** 2).sum(axis=0)
+      log_posterior = log_prior + log_likelihood
+      posterior = np.exp(log_posterior - log_posterior.max())
+      posterior /= posterior.sum()
+      ```
+      `x /= y` is short for `x = x / y`.
+  - lines: 5
+    text: |
+      **Two TODOs: the shortcut formula.** For bell-curve priors and noise, you don't need the grid. "Precision" is 1 ÷ variance: how sure you are. Precisions add: the prior's 1/0.2² plus n sales × 1/0.25². The posterior mean is a precision-weighted average of the prior mean and the sales' average. The function returns the mean and the posterior spread (1 ÷ √precision).
+    hint: |
+      ```python
+          precision = 1 / prior_sd**2 + n_sales / sale_noise_sd**2
+          posterior_mean = (prior_mean / prior_sd**2 + n_sales * average_premium / sale_noise_sd**2) / precision
+      ```
+  - lines: 11
+    text: |
+      **Do they agree?** The grid's mean is the posterior-weighted average of the grid values; its spread is computed the same way. Compare with the formula's answer: they should match to about 3 decimals.
+
+      The picture overlays prior, likelihood and posterior, each scaled so its peak is 1. The posterior sits between the prior (at 0) and the data (at 0.5), closer to whichever is surer.
+  - lines: 2
+    text: |
+      **More sales, less prior.** The same +0.5 average from 3, 30 and 300 sales. With 3 the posterior mean is pulled well toward 0; with 300 it's almost exactly 0.5 and the spread is tiny.

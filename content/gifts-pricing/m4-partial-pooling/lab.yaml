@@ -54,3 +54,20 @@ solution: |
   plt.show()
 debrief: |
   For thin backdrops the error drops a lot; for 50+ sales the two are nearly identical. The scatter shows the mechanism: thin backdrops (dark points) are pulled toward 0, popular ones sit on the diagonal. Here you were *given* τ. In real data you aren't, which is next.
+walkthrough:
+  - lines: 6
+    text: |
+      **400 fake backdrops where you know the truth.** True premiums spread by 0.2. `sales_per_backdrop` gives backdrop 1 about 200 sales, backdrop 2 about 107, and so on down to 1 sale for most: a few popular, many thin (`np.maximum(1, ...)` keeps every count at least 1). Each backdrop's observed average is its true premium plus noise that shrinks with √sales.
+  - lines: 4
+    text: |
+      **Two TODOs: shrink.** The weight on a backdrop's own average is n ÷ (n + σ²/τ²). σ²/τ² = 0.25²/0.2² ≈ 1.6 works like 1.6 "pseudo-sales" at the average premium (0). A backdrop with 1 sale gets weight 1/2.6 ≈ 0.4; one with 200 sales gets about 0.99. The pooled estimate is weight × own average.
+    hint: |
+      ```python
+      shrink_weight = sales_per_backdrop / (sales_per_backdrop + sale_noise_sd**2 / backdrop_spread**2)
+      partial_pooling = shrink_weight * average_premiums
+      ```
+  - lines: 13
+    text: |
+      **Compare by how many sales each backdrop had.** A table of each backdrop's errors; `pd.cut` puts sale counts into buckets (1–4, 5–20, 21–50, 50+). `.agg(...)` computes, per bucket, the count and the RMSE of each method; each `lambda errors: ...` is the RMSE formula.
+
+      The scatter plots raw averages against pooled ones, colored by how many sales: thin backdrops (dark) are pulled toward 0, so they form a flatter line than the dashed diagonal; popular ones (light) sit on it. Pooling should win clearly in the 1–4 bucket and tie in 50+.
