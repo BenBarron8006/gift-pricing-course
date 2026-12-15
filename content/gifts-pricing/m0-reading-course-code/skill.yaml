@@ -1,0 +1,8 @@
+id: m0-reading-course-code
+title: "0.6 Reading course code: the last few patterns"
+est_minutes: 40
+kind: python
+prereqs: [m0-plots]
+sources:
+  - {label: "Python tutorial: more control flow (lambda, unpacking)", url: "https://docs.python.org/3/tutorial/controlflow.html"}
+  - {label: "Python tutorial: list comprehensions", url: "https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions"}

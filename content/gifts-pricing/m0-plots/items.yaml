@@ -1,0 +1,34 @@
+items:
+  - id: m0-plots.hist
+    type: choice
+    prompt: "What does each bar of `plt.hist(prices, bins=50)` show?"
+    choices:
+      - text: "How many prices fall inside that slice of the price range"
+        correct: true
+        feedback: "Right. The bar's position is a price range and its height is a count."
+      - text: "One sale's price"
+        feedback: "That's closer to a scatter plot, one dot per sale. A histogram groups the sales into 50 slices and counts each slice."
+      - text: "The average price of 50 sales"
+        feedback: "`bins=50` is the number of slices, not a group size, and nothing is averaged."
+  - id: m0-plots.show
+    type: choice
+    prompt: "You call `plt.hist(prices)` and then `plt.xlabel(\"price\")`, but you forget `plt.show()`. What happens in these labs?"
+    choices:
+      - text: "The picture still appears when the code finishes, because the page shows anything left undisplayed"
+        correct: true
+        feedback: "Right, the page shows leftover pictures at the end. Calling `plt.show()` yourself is still the habit to keep, because it decides where one picture ends and the next starts."
+      - text: "Python stops with an error"
+        feedback: "No error. Drawing without showing is allowed."
+      - text: "The picture is lost"
+        feedback: "In these labs it isn't: the page shows leftover pictures when the code finishes."
+  - id: m0-plots.which
+    type: choice
+    prompt: "You want to see whether Ice Comet prices drifted up over the last month. Which picture?"
+    choices:
+      - text: "A scatter of time of sale (bottom) against price (side)"
+        correct: true
+        feedback: "Right. Each dot is a sale; a drift shows up as the cloud of dots rising from left to right."
+      - text: "A histogram of prices"
+        feedback: "A histogram throws away *when* each sale happened, so it can't show a drift."
+      - text: "A histogram of the times of sale"
+        feedback: "That shows when sales happened (busy and quiet days), but not their prices."

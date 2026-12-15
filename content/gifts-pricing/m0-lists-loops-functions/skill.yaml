@@ -1,0 +1,7 @@
+id: m0-lists-loops-functions
+title: "0.2 Lists, loops, if, and your own functions"
+est_minutes: 45
+kind: python
+prereqs: [m0-values-and-names]
+sources:
+  - {label: "Python tutorial: control flow", url: "https://docs.python.org/3/tutorial/controlflow.html"}

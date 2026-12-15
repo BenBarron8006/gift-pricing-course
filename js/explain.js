@@ -185,12 +185,12 @@ function insideCall(toks, ti) {
  * Render an explainable code view into `el`.
  * opts.glossary: the course glossary; opts.ask(question): send a question to the tutor (optional).
  */
-export function mountExplain(el, code, { glossary, ask }) {
+export function mountExplain(el, code, { glossary, ask, startLine = 0, intro = true }) {
   const lines = tokenize(code);
-  const width = String(lines.length).length;
+  const width = String(lines.length + startLine).length;
   el.classList.add("xcode");
-  el.innerHTML = `<p class="muted small">Click any word or symbol to see what it means. Click a line number to have the tutor explain that line.</p>
-    <div class="xlines">${lines.map((toks, li) => `<div class="xl"><button class="xno" data-l="${li}" title="Explain this line">${String(li + 1).padStart(width, " ")}</button><code>${
+  el.innerHTML = `${intro ? `<p class="muted small">Click any word or symbol to see what it means. Click a line number to have the tutor explain that line.</p>` : ""}
+    <div class="xlines">${lines.map((toks, li) => `<div class="xl"><button class="xno" data-l="${li}" title="Explain this line">${String(li + 1 + startLine).padStart(width, " ")}</button><code>${
       toks.map((tk, ti) => {
         const cls = { kw: "x-kw", name: "x-nm", op: "x-op", str: "x-str", fstr: "x-str x-f", com: "x-com", num: "x-num" }[tk.k] || "";
         const clickable = tk.k !== "ws" && tk.k !== "other";
@@ -210,13 +210,13 @@ export function mountExplain(el, code, { glossary, ask }) {
       <div class="lesson">${render(info.text)}</div>
       ${ask ? `<button class="ghost small xask">Ask the tutor about this</button>` : ""}`);
     box.querySelector(".xask")?.addEventListener("click", () =>
-      ask(`In line ${li + 1} of my code, \`${line}\`, what does \`${info.title}\` do? Explain simply; I'm new to Python.`));
+      ask(`In line ${li + 1 + startLine} of my code, \`${line}\`, what does \`${info.title}\` do? Explain simply; I'm new to Python.`));
   }));
   el.querySelectorAll(".xno").forEach((b) => b.addEventListener("click", () => {
     const li = +b.dataset.l;
     const line = lineText(lines[li]).trim();
     if (!line) return;
-    if (ask) ask(`Explain line ${li + 1} of my code piece by piece, in plain English. I'm new to Python, so say what each function, variable and symbol does: \`${line}\``);
+    if (ask) ask(`Explain line ${li + 1 + startLine} of my code piece by piece, in plain English. I'm new to Python, so say what each function, variable and symbol does: \`${line}\``);
     else show(`<p class="small">The tutor isn't available here. Click the individual words on the line for explanations.</p>`);
   }));
 }

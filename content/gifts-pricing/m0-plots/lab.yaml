@@ -1,0 +1,95 @@
+title: Look at one collection's prices
+intro: |
+  Draw three pictures of Ice Comet's sales: a histogram of prices, a histogram of log prices with the median marked, and a scatter of price over time.
+predict: "Will the histogram of raw prices look like a symmetric hill, or lopsided with a long stretch to the right?"
+starter: |
+  collection_sales = sales[sales.collection == "Ice Comet"]
+  prices = collection_sales.price_gram
+
+  # Picture 1: a histogram of raw prices
+  plt.hist(prices, bins=50)
+  plt.xlabel("price (Gram)")
+  plt.ylabel("number of sales")
+  plt.title("Ice Comet: raw prices")
+  plt.show()
+
+  # TODO: the log of every price
+  log_prices = None
+  # TODO: the median of the log prices
+  typical_log_price = None
+
+  if log_prices is not None:
+      plt.hist(log_prices, bins=50, color="tab:orange")
+      if typical_log_price is not None:
+          plt.axvline(typical_log_price, color="black", label="median")
+          plt.legend()
+      plt.xlabel("log price")
+      plt.ylabel("number of sales")
+      plt.title("Ice Comet: log prices")
+      plt.show()
+
+  # Picture 3: price over time, one dot per sale
+  plt.scatter(collection_sales.ts, prices, s=4, alpha=0.4)
+  plt.yscale("log")
+  plt.xlabel("time of sale")
+  plt.ylabel("price (Gram, log axis)")
+  plt.show()
+check: |
+  _p = sales[sales.collection == "Ice Comet"].price_gram
+  check(log_prices is not None and len(log_prices) == len(_p) and np.allclose(np.asarray(log_prices), np.log(_p.to_numpy())), "log_prices is the log of every price")
+  check(typical_log_price is not None and abs(float(typical_log_price) - np.median(np.log(_p))) < 1e-9, "typical_log_price is the median log price")
+solution: |
+  collection_sales = sales[sales.collection == "Ice Comet"]
+  prices = collection_sales.price_gram
+  plt.hist(prices, bins=50)
+  plt.xlabel("price (Gram)")
+  plt.ylabel("number of sales")
+  plt.title("Ice Comet: raw prices")
+  plt.show()
+  log_prices = np.log(prices)
+  typical_log_price = np.median(log_prices)
+  plt.hist(log_prices, bins=50, color="tab:orange")
+  plt.axvline(typical_log_price, color="black", label="median")
+  plt.legend()
+  plt.xlabel("log price")
+  plt.ylabel("number of sales")
+  plt.title("Ice Comet: log prices")
+  plt.show()
+  plt.scatter(collection_sales.ts, prices, s=4, alpha=0.4)
+  plt.yscale("log")
+  plt.xlabel("time of sale")
+  plt.ylabel("price (Gram, log axis)")
+  plt.show()
+debrief: |
+  Raw prices bunch up on the left with a long tail to the right: a few sales cost several times the typical one. On the log scale the same sales make a much more even hill, with the median near its middle. That change of shape is the whole subject of Module 1's log-scale lesson. The scatter shows each sale as a dot; most of the vertical spread comes from different models and backdrops, which Module 3 prices separately.
+walkthrough:
+  - lines: 3
+    text: |
+      **Pick the data.** This is lesson 0.4's filter: keep the rows where the collection is Ice Comet. `prices` is just the `price_gram` column of those rows.
+
+      Run it and look at "What this step made": a table and a column of prices.
+  - lines: 7
+    text: |
+      **Picture 1: draw, label, show.** `plt.hist(prices, bins=50)` draws the histogram. The next three lines label the bottom axis, the side axis and the top. `plt.show()` displays it.
+
+      Run it. Before you read on, describe the shape to yourself: where's the tallest bar, and what happens to the right of it?
+  - lines: 5
+    text: |
+      **Two TODOs.** `np.log` from lesson 0.3 takes the log of every price at once. Then take the median of those logs: `np.median(...)` works on a column too.
+    hint: |
+      ```python
+      log_prices = np.log(prices)
+      typical_log_price = np.median(log_prices)
+      ```
+  - lines: 10
+    text: |
+      **Picture 2: log prices with the median marked.** `if log_prices is not None:` skips this whole block until you've done the TODO, so the code still runs before you have.
+
+      The new parts: `color="tab:orange"` picks a color, `plt.axvline(...)` draws a vertical line at the median, and `label="median"` plus `plt.legend()` add a key saying what the line is.
+
+      Compare its shape with picture 1. Same sales, different scale.
+  - lines: 6
+    text: |
+      **Picture 3: price over time.** `plt.scatter(x, y)` puts one dot per sale: time along the bottom, price up the side. `s=4` makes the dots small and `alpha=0.4` makes them see-through, so crowded areas look darker. `plt.yscale("log")` spaces the side axis by multiplying (1, 10, 100) instead of adding.
+
+      Do prices drift over the month, or stay level? Most of the up-and-down spread at any moment is different models and backdrops selling at different prices.

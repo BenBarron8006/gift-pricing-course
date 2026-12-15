@@ -1,0 +1,7 @@
+id: m0-pandas-tables
+title: "0.4 pandas: tables of sales"
+est_minutes: 50
+kind: python
+prereqs: [m0-numpy-arrays]
+sources:
+  - {label: "pandas: 10 minutes to pandas", url: "https://pandas.pydata.org/docs/user_guide/10min.html"}

@@ -45,6 +45,41 @@
  "sandbox_starter": "# Everything is loaded: sales, listings, np, pd, plt, FEE (and truth, on sample data).\nprint(sales.shape, listings.shape)\nprint(sales.groupby(\"collection\")[\"price_gram\"].median().round(2))\n\nsales[\"log_price\"] = np.log(sales[\"price_gram\"])\nfor collection_name, collection_sales in sales.groupby(\"collection\"):\n    plt.hist(collection_sales[\"log_price\"], bins=40, alpha=0.5, label=collection_name)\nplt.xlabel(\"log price (Gram)\"); plt.legend(); plt.show()\n",
  "modules": [
   {
+   "id": "m0",
+   "num": "0",
+   "title": "Python for this course",
+   "days": "before day 1 (about 4 hours)",
+   "intro": "Every lab in this course is Python. This module teaches only the Python the labs use, on gift-pricing examples, so the later code reads as steps you recognize instead of noise. Each lab has a **Walk me through it** button: it shows the code a few lines at a time, explains each piece, runs just that piece, and shows you what each new name now holds. Use it on every lab here, and on any later lab whenever code looks unfamiliar.\n",
+   "learn": "- Optional, if you want more practice: the official [Python tutorial](https://docs.python.org/3/tutorial/index.html) sections 3–5, and [NumPy for absolute beginners](https://numpy.org/doc/stable/user/absolute_beginners.html). The lessons here are enough to start Module 1.\n",
+   "milestone": "Open any Module 1 lab, press **Walk me through it**, and read each step before you run it. If a line still makes no sense after its step, press **Ask the tutor about this step**. When you can say in one sentence what each step does, you're ready.\n",
+   "skills": [
+    "m0-values-and-names",
+    "m0-lists-loops-functions",
+    "m0-numpy-arrays",
+    "m0-pandas-tables",
+    "m0-plots",
+    "m0-reading-course-code"
+   ],
+   "selftest": [
+    {
+     "prompt": "What's the difference between `prices = [14, 15, 40]` and `prices = np.array([14, 15, 40])`, and why do the labs use the second?",
+     "model_answer": "The first is a plain Python **list**; the second is a NumPy **array**. Math on an array applies to every item at once (`prices * 0.98` gives three prices after the fee), while on a list it's an error or does something else. Labs use arrays because they simulate thousands of prices and an array handles them without writing a loop. Key points: **array = math on every item**, **no loop needed**.\n"
+    },
+    {
+     "prompt": "Explain in words what `sales[sales.collection == \"Ice Comet\"].groupby(\"model\").price_gram.median()` gives.",
+     "model_answer": "Read it left to right. `sales.collection == \"Ice Comet\"` is True/False for every row; `sales[...]` keeps the Ice Comet rows. `.groupby(\"model\")` splits them into one group per model, `.price_gram` takes the price column, and `.median()` takes each group's median. The result is **one median price per Ice Comet model**. Key points: **filter rows**, **group**, **one answer per group**.\n"
+    },
+    {
+     "prompt": "What does `(profits < 0).mean()` measure, and why does that work?",
+     "model_answer": "The **share of simulated flips that lost money**. `profits < 0` is an array of True/False, one per flip. True counts as 1 and False as 0, so the mean is (number of losses) ÷ (number of flips). Key points: **True/False array**, **mean = share of Trues**.\n"
+    },
+    {
+     "prompt": "In `repeat(lambda random_generator: flip_at(random_generator, 12), times=2000)`, what does each part do?",
+     "model_answer": "`repeat` runs one random trial 2,000 times with fresh random numbers and collects the results. It needs a function with one input, `random_generator`. The **lambda** is a tiny function made on the spot that takes that input and calls `flip_at` with buy price 12 filled in. Key points: **repeat = many runs**, **lambda = the one run, with extra inputs filled in**.\n"
+    }
+   ]
+  },
+  {
    "id": "m1",
    "num": "1",
    "title": "Data and distributions",
@@ -191,6 +226,675 @@
  ],
  "course_id": "gifts-pricing",
  "skills": {
+  "m0-values-and-names": {
+   "id": "m0-values-and-names",
+   "title": "0.1 Values, names and printing",
+   "est_minutes": 30,
+   "kind": "python",
+   "prereqs": [],
+   "sources": [
+    {
+     "label": "Python tutorial: an informal introduction",
+     "url": "https://docs.python.org/3/tutorial/introduction.html"
+    }
+   ],
+   "lesson": "Python runs your code **top to bottom, one line at a time**. Most lines do one of two things: make a value and give it a name, or show something on screen. This lesson covers just those two, with gift prices.\n\n## Giving a value a name\n\n```python\nbuy_price = 12.0\n```\n\nRead `=` as **\"is now\"**: \"buy_price is now 12.0\". It is not a maths equation. The name goes on the left, the value on the right. After this line, writing `buy_price` anywhere means 12.0.\n\nYou can compute with names and store the answer under a new name:\n\n```python\nfee = 0.02                              # 2% marketplace fee\nsell_price = 15.0\nreceived = sell_price * (1 - fee)       # 14.7: what you actually get\nprofit = received - buy_price           # 2.7\n```\n\n- `*` multiplies, `/` divides, `+` and `-` as usual, `**` is \"to the power of\" (`3 ** 2` is 9).\n- Everything after `#` on a line is a **comment**: a note for humans. Python ignores it.\n- The order matters. `profit` can only be computed after `received` exists, because Python runs top to bottom.\n\nNames are case-sensitive and can't contain spaces, so the course uses underscores: `buy_price`, not `buy price`. A good name says what the value *is*. This course always picks the long, obvious name.\n\n## Kinds of values\n\n| Kind | Examples | Python calls it |\n|---|---|---|\n| Whole number | `100`, `-3` | `int` |\n| Decimal number | `12.0`, `0.02` | `float` |\n| Text | `\"Lantern Cat\"` | `str` (string). Always in quotes. |\n| Yes/no | `True`, `False` | `bool` |\n\nComparisons give yes/no values: `profit > 0` is `True` when profit is positive. `==` (two equals signs) asks \"are these equal?\"; one `=` stores a value. Mixing them up is the most common beginner bug.\n\n## Showing results: `print` and f-strings\n\n`print(profit)` shows the value. To mix text and numbers, put an `f` before the quotes and the names inside curly braces:\n\n```python\nprint(f\"profit: {profit} Gram\")         # profit: 2.7 Gram\nprint(f\"profit: {profit:.1f} Gram\")     # .1f = one decimal place\nprint(f\"fee: {fee:.0%}\")                # .0% = as a percent, no decimals: 2%\n```\n\nThat `f\"...{name}...\"` pattern is everywhere in the course labs. The part after `:` inside the braces is only formatting; you can ignore it when reading.\n\n## Calling functions\n\n`print(...)` is a **function**: a named piece of code you run by writing its name and parentheses. What's inside the parentheses are its inputs. You'll meet many: `round(2.666, 2)` gives 2.67, `abs(-3)` gives 3, `len(...)` counts items. A function usually **returns** a value you can store: `rounded = round(profit, 1)`.\n\n> **How is this useful?** Every lab starts by naming the numbers it works with (a fee, a buy price, a collection). When you can read `received = sell_price * (1 - fee)` as a sentence, you can read the rest.\n",
+   "items": [
+    {
+     "id": "m0-values-and-names.order",
+     "type": "numeric",
+     "prompt": "What does this print?\n```python\nprice = 10\nprice = price * 2\nprice = price - 3\nprint(price)\n```\n",
+     "answer": {
+      "value": 17,
+      "tol": 0.01,
+      "misconceptions": [
+       {
+        "value": 10,
+        "tol": 0.01,
+        "feedback": "Each line *replaces* the value of `price`. After line 2 it's 20, after line 3 it's 17."
+       },
+       {
+        "value": 7,
+        "tol": 0.01,
+        "feedback": "Line 2 runs before line 3: 10 × 2 = 20 first, then 20 − 3 = 17."
+       }
+      ]
+     },
+     "explanation": "`=` means 'is now'. price is now 10, then 10 × 2 = 20, then 20 − 3 = 17."
+    },
+    {
+     "id": "m0-values-and-names.equals",
+     "type": "choice",
+     "prompt": "Which line asks whether the sale price equals 15, without changing it?",
+     "choices": [
+      {
+       "text": "`sell_price == 15`",
+       "correct": true,
+       "feedback": "Right. Two equals signs compare and give True or False."
+      },
+      {
+       "text": "`sell_price = 15`",
+       "feedback": "One `=` stores 15 in sell_price. It doesn't ask anything."
+      },
+      {
+       "text": "`15 = sell_price`",
+       "feedback": "That's an error: the name must be on the left of a single `=`."
+      }
+     ]
+    },
+    {
+     "id": "m0-values-and-names.fstring",
+     "type": "choice",
+     "prompt": "`share = 0.375`. What does `print(f\"{share:.0%} of flips lost money\")` show?",
+     "choices": [
+      {
+       "text": "38% of flips lost money",
+       "correct": true,
+       "feedback": "Right. `.0%` multiplies by 100, rounds to no decimals and adds a % sign."
+      },
+      {
+       "text": "0.375 of flips lost money",
+       "feedback": "The `:.0%` after the name changes how it's shown: as a percent."
+      },
+      {
+       "text": "{share:.0%} of flips lost money",
+       "feedback": "The `f` before the quotes makes Python fill in the braces."
+      }
+     ]
+    }
+   ],
+   "lab": {
+    "title": "Your first flip, in Python",
+    "intro": "Work out the profit of one flip with names and arithmetic, then print it. No data tables yet, just numbers.\n",
+    "predict": "You buy at 12 Gram and sell at 15 Gram with a 2% fee. What's your profit in Gram?",
+    "starter": "# The numbers for one flip\nbuy_price = 12.0\nsell_price = 15.0\nfee = 0.02\n\n# What you actually receive: the sale price minus the fee\nreceived = sell_price * (1 - fee)\n\n# TODO: profit = what you received minus what you paid\nprofit = None\n\n# TODO: profit as a share of what you paid (profit divided by buy_price)\nreturn_on_cost = None\n\nprint(f\"received: {received} Gram\")\nprint(f\"profit: {profit} Gram\")\nprint(f\"return on cost: {return_on_cost}\")\nprint(\"worth doing?\", profit is not None and profit > 0)\n",
+    "check": "check(profit is not None and abs(profit - 2.7) < 1e-9, \"profit = received - buy_price = 2.7\")\ncheck(return_on_cost is not None and abs(return_on_cost - 0.225) < 1e-9, \"return_on_cost = profit / buy_price = 0.225\")\n",
+    "solution": "buy_price = 12.0\nsell_price = 15.0\nfee = 0.02\nreceived = sell_price * (1 - fee)\nprofit = received - buy_price\nreturn_on_cost = profit / buy_price\nprint(f\"received: {received} Gram\")\nprint(f\"profit: {profit:.2f} Gram\")\nprint(f\"return on cost: {return_on_cost:.1%}\")\nprint(\"worth doing?\", profit > 0)\n",
+    "debrief": "Profit is 2.70 Gram, a 22.5% return on the 12 you paid. Try changing `fee` to 0.10 and rerunning: the profit drops to 1.50. Changing one name at the top and rerunning everything is how every lab in this course works.\n",
+    "walkthrough": [
+     {
+      "lines": 5,
+      "text": "**Name the inputs.** Four lines, four names. Each says \"this name is now this number\". The `#` line is a comment for you; Python skips it.\n\nRun this step and look at \"What this step made\": each name and the number it now holds. `12.0` is a *float* (a decimal number).\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Compute what you receive.** Python works out the right side first: `1 - fee` is 0.98, times 15.0 is 14.7. Then it stores 14.7 under the name `received`.\n\nThis only works because `sell_price` and `fee` were created in step 1. Python reads top to bottom.\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Your first TODO.** `None` is Python's word for \"nothing here yet\". The lab gives you `profit = None` so the code still runs before you've filled it in.\n\nReplace `None` with the calculation: what you received, minus what you paid. You already have names for both.\n",
+      "hint": "```python\nprofit = received - buy_price\n```\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Second TODO.** The return on cost is the profit as a fraction of what you paid: profit divided by buy_price. A result of 0.2 means 20%.\n",
+      "hint": "```python\nreturn_on_cost = profit / buy_price\n```\n"
+     },
+     {
+      "lines": 4,
+      "text": "**Show the results.** Each `print(f\"...\")` mixes text with values: whatever is in `{...}` is replaced by that name's value.\n\nThe last line prints `True` or `False`. `profit is not None and profit > 0` reads as \"profit has been filled in, and it's above zero\". Until you fill in the TODOs it says False, and the other lines show `None`.\n\nNow close the walkthrough, fill in the two TODOs in the editor and press Run.\n"
+     }
+    ]
+   }
+  },
+  "m0-lists-loops-functions": {
+   "id": "m0-lists-loops-functions",
+   "title": "0.2 Lists, loops, if, and your own functions",
+   "est_minutes": 45,
+   "kind": "python",
+   "prereqs": [
+    "m0-values-and-names"
+   ],
+   "sources": [
+    {
+     "label": "Python tutorial: control flow",
+     "url": "https://docs.python.org/3/tutorial/controlflow.html"
+    }
+   ],
+   "lesson": "One price is a number. Many prices are a **list**. This lesson is how to hold many values, do something to each, make decisions, and package steps into your own functions.\n\n## Lists: many values under one name\n\n```python\nprices = [14.2, 15.0, 13.8, 40.0, 14.6]\n```\n\nSquare brackets, values separated by commas. Useful things to do with a list:\n\n- `len(prices)` is 5: how many items.\n- `prices[0]` is 14.2. **Python counts from 0**, so the first item is `[0]`, the second `[1]`, and `prices[-1]` is the last one (14.6).\n- `prices[1:3]` is a **slice**: items 1 and 2 (the end number is *not* included), so `[15.0, 13.8]`.\n- `sorted(prices)` gives a new list, smallest first. `sum(prices)`, `min(prices)`, `max(prices)` do what they say.\n\n## Loops: do something for each item\n\n```python\nfor price in prices:\n    received = price * (1 - 0.02)\n    print(f\"sold at {price}, received {received:.2f}\")\n```\n\nRead it as \"for each price in prices, do the indented lines\". The name after `for` (`price`) takes each value in turn. **The indentation (4 spaces) is part of the code**: it's how Python knows which lines are inside the loop. When the indentation stops, the loop is over.\n\n`for i in range(5):` loops with `i` = 0, 1, 2, 3, 4. You'll see `range` when the code needs a counter.\n\n## if: making a decision\n\n```python\nif price > 20:\n    print(\"unusually expensive\")\nelif price < 10:\n    print(\"unusually cheap\")\nelse:\n    print(\"normal\")\n```\n\nPython checks the conditions top to bottom and runs the first indented block whose condition is True. `elif` means \"else, if\". `and`, `or` and `not` combine conditions.\n\n## Your own functions\n\nWhen you'd do the same steps more than once, name them:\n\n```python\ndef profit_of_flip(buy_price, sell_price, fee=0.02):\n    \"\"\"Profit in Gram of buying and reselling one gift.\"\"\"\n    received = sell_price * (1 - fee)\n    return received - buy_price\n\nprofit_of_flip(12, 15)            # 2.7\nprofit_of_flip(12, 15, fee=0.10)  # 1.5\n```\n\n- `def` starts a function, then its name, then its **inputs** in parentheses. `fee=0.02` gives an input a default, so you can leave it out.\n- The text in triple quotes is a description (a *docstring*).\n- `return` hands a value back to whoever called the function.\n- **Defining a function doesn't run it.** The indented lines only run when you call it, like `profit_of_flip(12, 15)`.\n\nNames created inside a function (`received` here) exist only while it runs.\n\n## Dictionaries: look up a value by name\n\n```python\nfees = {\"MRKT\": 0.02, \"Portals\": 0.05}\nfees[\"MRKT\"]      # 0.02\n```\n\nCurly braces, `key: value` pairs. Use one when you want to find something by a label rather than by position. The course uses them for results tables and settings.\n\n> **How is this useful?** Every simulation in the course is a loop (\"do this 10,000 times\"), every pricing rule is a function (\"given the history, return a price\"), and every lab collects results in a list or dictionary.\n",
+   "items": [
+    {
+     "id": "m0-lists-loops-functions.index",
+     "type": "numeric",
+     "prompt": "`prices = [14.2, 15.0, 13.8, 40.0, 14.6]`. What is `prices[3]`?",
+     "answer": {
+      "value": 40,
+      "tol": 0.001,
+      "misconceptions": [
+       {
+        "value": 13.8,
+        "tol": 0.001,
+        "feedback": "That's the third item, `prices[2]`. Python counts from 0, so `[3]` is the fourth item."
+       }
+      ]
+     },
+     "explanation": "Positions are 0, 1, 2, 3, 4. Position 3 is the fourth item, 40.0."
+    },
+    {
+     "id": "m0-lists-loops-functions.loop",
+     "type": "numeric",
+     "prompt": "What does this print?\n```python\ntotal = 0\nfor price in [10, 20, 30]:\n    total = total + price\nprint(total)\n```\n",
+     "answer": {
+      "value": 60,
+      "tol": 0.01,
+      "misconceptions": [
+       {
+        "value": 30,
+        "tol": 0.01,
+        "feedback": "`total` keeps growing: 0 + 10, then + 20, then + 30. It isn't reset each time round."
+       }
+      ]
+     },
+     "explanation": "The loop adds each price to the running total: 10, then 30, then 60."
+    },
+    {
+     "id": "m0-lists-loops-functions.def",
+     "type": "choice",
+     "prompt": "A lab defines `def my_pricer(history, today): ...` and nothing else mentions `my_pricer`. When do the lines inside it run?",
+     "choices": [
+      {
+       "text": "Never, until some line calls `my_pricer(...)`",
+       "correct": true,
+       "feedback": "Right. `def` only defines the function. Calling it runs it."
+      },
+      {
+       "text": "Immediately, when Python reaches the `def` line",
+       "feedback": "Python just remembers the function at that point. The body runs when the function is called."
+      },
+      {
+       "text": "Once for every sale in the data",
+       "feedback": "Only if some other code calls it that many times, like `walk_forward` does."
+      }
+     ]
+    }
+   ],
+   "lab": {
+    "title": "A list of sales, a loop, and a pricing function",
+    "intro": "Hold ten sale prices in a list, loop over them, then write a tiny function that prices a gift as the median of its sales.\n",
+    "predict": "Ten sales of one gift, one of them a 95 Gram outlier. Will the average or the middle value be closer to what most sales went for?",
+    "starter": "prices = [14.2, 15.0, 13.8, 95.0, 14.6, 15.4, 13.9, 14.8, 15.1, 14.4]\n\nprint(\"number of sales:\", len(prices))\nprint(\"first sale:\", prices[0], \" last sale:\", prices[-1])\nprint(\"cheapest:\", min(prices), \" most expensive:\", max(prices))\n\n# A loop: look at each price and flag the unusual ones\nfor price in prices:\n    if price > 30:\n        print(f\"{price} looks like an outlier\")\n\naverage = sum(prices) / len(prices)\n\ndef middle_value(values):\n    \"\"\"The median: sort the values and take the one in the middle.\"\"\"\n    in_order = sorted(values)\n    count = len(in_order)\n    if count % 2 == 1:\n        return in_order[count // 2]\n    # TODO: with an even count, return the average of the two middle values,\n    #       which sit at positions count // 2 - 1 and count // 2\n    return None\n\nmedian = middle_value(prices)\nprint(f\"average: {average:.2f}   median: {median}\")\n",
+    "check": "check(middle_value([3, 1, 2]) == 2, \"odd count: the middle value\")\ncheck(middle_value([4, 1, 3, 2]) == 2.5, \"even count: the average of the two middle values\")\ncheck(median is not None and abs(median - 14.7) < 1e-9, \"median of the ten sales is 14.7\")\n",
+    "solution": "prices = [14.2, 15.0, 13.8, 95.0, 14.6, 15.4, 13.9, 14.8, 15.1, 14.4]\nprint(\"number of sales:\", len(prices))\nprint(\"first sale:\", prices[0], \" last sale:\", prices[-1])\nprint(\"cheapest:\", min(prices), \" most expensive:\", max(prices))\nfor price in prices:\n    if price > 30:\n        print(f\"{price} looks like an outlier\")\naverage = sum(prices) / len(prices)\ndef middle_value(values):\n    \"\"\"The median: sort the values and take the one in the middle.\"\"\"\n    in_order = sorted(values)\n    count = len(in_order)\n    if count % 2 == 1:\n        return in_order[count // 2]\n    return (in_order[count // 2 - 1] + in_order[count // 2]) / 2\nmedian = middle_value(prices)\nprint(f\"average: {average:.2f}   median: {median}\")\n",
+    "debrief": "The average is 22.62, above nine of the ten sales, because one 95 Gram sale pulls it up. The median, 14.7, is what a typical sale fetched. You just wrote by hand what `np.median` does; from the next lesson on you'll use the library version, but now you know what's inside it.\n",
+    "walkthrough": [
+     {
+      "lines": 2,
+      "text": "**A list of prices.** Square brackets hold ten values under one name. Run it: \"What this step made\" shows `prices` as a list of 10 items.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**Asking the list questions.** `len(prices)` counts the items. `prices[0]` is the *first* item, because Python counts positions from 0. `prices[-1]` counts from the end, so it's the last item. `min` and `max` find the smallest and largest.\n\n`print` with commas prints each piece with a space between them.\n"
+     },
+     {
+      "lines": 5,
+      "text": "**A loop with a decision inside.** Read it as: \"for each price in prices: if that price is above 30, print a message\".\n\nThe indentation tells Python what's inside what. The `if` is indented once, so it runs for every price. The `print` is indented twice, so it only runs when the condition is True. Run it: only the 95 is flagged.\n"
+     },
+     {
+      "lines": 2,
+      "text": "**The average.** `sum(prices)` adds the ten prices and `len(prices)` counts them, so this is the usual mean. The outlier is in there with full weight.\n"
+     },
+     {
+      "lines": 10,
+      "text": "**Your own function.** `def middle_value(values):` creates a function called `middle_value` with one input, `values`. Nothing inside runs yet. It runs when the next step calls it.\n\nInside: `sorted(values)` makes a sorted copy and `len` counts it. `count % 2` is the remainder after dividing by 2, so it's 1 when the count is odd. `count // 2` is division that drops the remainder (7 // 2 is 3), which gives the middle position of an odd-length list.\n\n**The TODO:** with an even count (like our 10) there are two middle values. With 10 items, they're at positions 4 and 5, which are `count // 2 - 1` and `count // 2`. Return their average.\n\nRun the step: \"What this step made\" shows the function, not a number, because defining it doesn't run it.\n",
+      "hint": "Replace `return None` with:\n```python\nreturn (in_order[count // 2 - 1] + in_order[count // 2]) / 2\n```\n"
+     },
+     {
+      "lines": 2,
+      "text": "**Call the function and compare.** `middle_value(prices)` runs the function with `values` set to our list, and the result is stored as `median`. Until you fill in the TODO it returns `None`.\n\nCompare the two printed numbers with your prediction.\n"
+     }
+    ]
+   }
+  },
+  "m0-numpy-arrays": {
+   "id": "m0-numpy-arrays",
+   "title": "0.3 NumPy: math on many numbers at once",
+   "est_minutes": 45,
+   "kind": "python",
+   "prereqs": [
+    "m0-lists-loops-functions"
+   ],
+   "sources": [
+    {
+     "label": "NumPy: the absolute basics for beginners",
+     "url": "https://numpy.org/doc/stable/user/absolute_beginners.html"
+    }
+   ],
+   "lesson": "Lists are fine for ten prices. For 100,000 simulated flips you want **NumPy**, the library the whole course leans on. Its one big idea: an **array** is a list of numbers you can do math on *all at once*, without writing a loop.\n\n## Getting NumPy\n\nLabs start with NumPy already loaded under the short name `np` (the standard nickname, from `import numpy as np`). Everything NumPy offers is reached as `np.something`.\n\n## Arrays: math on every item at once\n\n```python\nprices = np.array([14.2, 15.0, 13.8, 40.0])\nreceived = prices * (1 - 0.02)     # every price times 0.98, no loop\nlog_prices = np.log(prices)        # the log of every price\n```\n\nWith a list, `prices * 0.98` would be an error; with an array, the operation applies to each item. That's called **vectorized** math. Two arrays of the same length combine item by item: `sell - buy` subtracts each pair.\n\nSummaries: `prices.mean()`, `np.median(prices)`, `prices.std()` (standard deviation: how spread out), `prices.min()`, `prices.max()`, `len(prices)`.\n\n`np.log` and `np.exp` undo each other: `np.exp(np.log(20))` is 20. The course works on log prices a lot (Module 1 explains why), so you'll see these two constantly.\n\n## Yes/no arrays: picking items by a condition\n\n```python\nis_cheap = prices < 14.5           # array([True, False, True, False])\nprices[is_cheap]                   # array([14.2, 13.8]): only the cheap ones\nis_cheap.mean()                    # 0.5: the share that are cheap\n```\n\nA comparison on an array gives an array of True/False, one per item. Putting that inside square brackets keeps only the True items. Taking `.mean()` of True/False counts True as 1 and False as 0, so it's **the share of items where the condition holds**. That one trick (\"share of simulations that lost money\", \"share of sales inside the interval\") is in almost every lab.\n\nCombine conditions with `&` (and) and `|` (or), with each condition in parentheses: `(prices > 14) & (prices < 16)`.\n\n## Random numbers: simulating a market\n\n```python\nrandom_generator = np.random.default_rng(1)          # 1 is the seed\nnoise = random_generator.normal(0, 0.25, 100_000)    # 100,000 draws from a bell curve\nresale_prices = 14 * np.exp(noise)\n```\n\n- `np.random.default_rng(seed)` makes a random-number generator. The **seed** makes it repeatable: same seed, same \"random\" numbers, so your results don't change every run.\n- `.normal(center, spread, how_many)` draws bell-curve numbers. `.uniform(low, high, n)` draws evenly between two values. `.choice(values, n)` picks n items at random from an array.\n- `100_000` is just 100000; the underscore is there for readability.\n\nThis is **simulation**: instead of a formula, make up 100,000 possible futures and count what happens in them. The labs use it to check every formula.\n\n> **How is this useful?** \"What's the chance this flip loses money?\" becomes three lines: simulate many resale prices, compute the profit of each, take the share that's below zero.\n",
+   "items": [
+    {
+     "id": "m0-numpy-arrays.share",
+     "type": "numeric",
+     "prompt": "`profits = np.array([2.0, -1.0, 0.5, -0.5, 3.0])`. What is `(profits < 0).mean()`?",
+     "answer": {
+      "value": 0.4,
+      "tol": 0.001,
+      "misconceptions": [
+       {
+        "value": 2,
+        "tol": 0.001,
+        "feedback": "That's how many are negative. `.mean()` turns the count into a share: 2 out of 5."
+       },
+       {
+        "value": 0.8,
+        "tol": 0.001,
+        "feedback": "That's the mean of the profits. The parentheses make it the mean of the True/False array instead."
+       }
+      ]
+     },
+     "explanation": "`profits < 0` is [False, True, False, True, False]. True counts as 1, so the mean is 2/5 = 0.4: 40% of flips lost money."
+    },
+    {
+     "id": "m0-numpy-arrays.vector",
+     "type": "choice",
+     "prompt": "`prices` is a NumPy array of 1,000 prices. What does `prices * 0.98` give?",
+     "choices": [
+      {
+       "text": "A new array of 1,000 values, each price times 0.98",
+       "correct": true,
+       "feedback": "Right. Arithmetic on an array applies to every item."
+      },
+      {
+       "text": "One number: the total times 0.98",
+       "feedback": "Nothing is added up. You'd need `.sum()` for that."
+      },
+      {
+       "text": "An error: you need a loop",
+       "feedback": "That's true for plain lists, but arrays do math on every item at once."
+      }
+     ]
+    },
+    {
+     "id": "m0-numpy-arrays.seed",
+     "type": "choice",
+     "prompt": "Why does every lab create its generator with a fixed seed, like `np.random.default_rng(1)`?",
+     "choices": [
+      {
+       "text": "So the 'random' numbers are the same each run and the results are repeatable",
+       "correct": true,
+       "feedback": "Right. Same seed, same sequence of numbers."
+      },
+      {
+       "text": "So the numbers are more random",
+       "feedback": "The seed doesn't change how random they look, only which sequence you get."
+      },
+      {
+       "text": "Because Python can't make random numbers without it",
+       "feedback": "Without a seed you'd get different numbers each run, which makes results hard to compare."
+      }
+     ]
+    }
+   ],
+   "lab": {
+    "title": "Simulate 100,000 resales without a loop",
+    "intro": "A gift you can buy at 12 Gram usually resells around 14, give or take 25%. Simulate 100,000 possible resale prices, compute each one's profit, and measure the chance of a loss.\n",
+    "predict": "Buy at 12, typical resale 14, 2% fee. Out of 100 flips like this, roughly how many lose money?",
+    "starter": "random_generator = np.random.default_rng(1)\nn_simulations = 100_000\nbuy_price = 12.0\ntypical_resale = 14.0\nspread = 0.25\n\n# 100,000 possible resale prices: 14 Gram, nudged up or down by random noise\nnoise = random_generator.normal(0, spread, n_simulations)\nresale_prices = typical_resale * np.exp(noise)\nprint(\"first five resale prices:\", resale_prices[:5].round(2))\n\n# Profit of every simulated flip at once (no loop needed)\nprofits = resale_prices * (1 - FEE) - buy_price\n\n# TODO: True where the flip lost money (profit below zero)\nlost_money = None\n# TODO: the share of flips that lost money (hint: the mean of a True/False array)\nchance_of_loss = None\n\nprint(f\"average profit: {profits.mean():.2f} Gram\")\nprint(f\"chance of a loss: {chance_of_loss}\")\nplt.hist(profits, bins=80)\nplt.axvline(0, color=\"black\")\nplt.xlabel(\"profit (Gram)\")\nplt.show()\n",
+    "check": "check(lost_money is not None and len(lost_money) == n_simulations, \"lost_money has one True/False per simulation\")\ncheck(chance_of_loss is not None and abs(chance_of_loss - (profits < 0).mean()) < 1e-12, \"chance_of_loss is the share of negative profits\")\ncheck(chance_of_loss is not None and 0.25 < chance_of_loss < 0.35, \"about 30% of these flips lose money\")\n",
+    "solution": "random_generator = np.random.default_rng(1)\nn_simulations = 100_000\nbuy_price = 12.0\ntypical_resale = 14.0\nspread = 0.25\nnoise = random_generator.normal(0, spread, n_simulations)\nresale_prices = typical_resale * np.exp(noise)\nprint(\"first five resale prices:\", resale_prices[:5].round(2))\nprofits = resale_prices * (1 - FEE) - buy_price\nlost_money = profits < 0\nchance_of_loss = lost_money.mean()\nprint(f\"average profit: {profits.mean():.2f} Gram\")\nprint(f\"chance of a loss: {chance_of_loss:.1%}\")\nplt.hist(profits, bins=80)\nplt.axvline(0, color=\"black\")\nplt.xlabel(\"profit (Gram)\")\nplt.show()\n",
+    "debrief": "About 30% of these flips lose money even though the average profit is over 2 Gram. That gap between \"positive on average\" and \"often negative\" is the core of Module 1's flip lesson. You computed it with no loop: one line made 100,000 prices, one line made 100,000 profits, one line counted the losses.\n",
+    "walkthrough": [
+     {
+      "lines": 6,
+      "text": "**The setup.** The first line makes a random-number generator with seed 1, so every run gives the same \"random\" numbers. The rest name the inputs. `100_000` is 100000 written with an underscore so you can read it.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**100,000 resale prices in two lines.** `random_generator.normal(0, spread, n_simulations)` draws 100,000 bell-curve numbers centered on 0 with spread 0.25. `np.exp(noise)` turns each into a multiplier: 0 becomes 1.0 (no change), +0.25 becomes about 1.28, −0.25 about 0.78. Times 14 gives a price.\n\nAll of that happens to every one of the 100,000 at once. That's what an array is for.\n\n`resale_prices[:5]` is the first five (positions 0 to 4), and `.round(2)` rounds them for printing. Run it and look at the array in \"What this step made\".\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Profit of every flip.** Same formula as lesson 0.1, `received − paid`, but `resale_prices` is an array, so `profits` is an array of 100,000 profits. `FEE` is the course's 2% fee, already loaded for you.\n"
+     },
+     {
+      "lines": 5,
+      "text": "**Two TODOs.**\n\n1. `profits < 0` compares every profit with zero and gives an array of True/False, True where the flip lost money.\n2. The mean of a True/False array is the share of Trues, because True counts as 1 and False as 0.\n",
+      "hint": "```python\nlost_money = profits < 0\nchance_of_loss = lost_money.mean()\n```\n"
+     },
+     {
+      "lines": 7,
+      "text": "**Print and plot.** `plt.hist(profits, bins=80)` draws a histogram: it splits the profits into 80 bins and draws a bar for how many fall in each. `plt.axvline(0, ...)` draws a vertical line at zero, so everything left of it is a loss. `plt.show()` displays the picture.\n\nLesson 0.5 covers plotting properly. For now, look at how much of the histogram sits left of the line, and compare it with your prediction.\n"
+     }
+    ]
+   }
+  },
+  "m0-pandas-tables": {
+   "id": "m0-pandas-tables",
+   "title": "0.4 pandas: tables of sales",
+   "est_minutes": 50,
+   "kind": "python",
+   "prereqs": [
+    "m0-numpy-arrays"
+   ],
+   "sources": [
+    {
+     "label": "pandas: 10 minutes to pandas",
+     "url": "https://pandas.pydata.org/docs/user_guide/10min.html"
+    }
+   ],
+   "lesson": "Real data is a **table**: one row per sale, one column per fact about it (time, collection, model, price...). **pandas** is the library for tables, loaded in every lab as `pd`. The course data `sales` and `listings` are pandas tables, called **DataFrames**.\n\n## Looking at a table\n\n```python\nsales.head()          # the first 5 rows\nsales.shape           # (rows, columns), e.g. (9871, 13)\nsales.columns         # the column names\nlen(sales)            # the number of rows\n```\n\nAlways look before you compute. `head()` is the fastest way to see what the columns hold.\n\n## One column\n\n`sales[\"price_gram\"]` (or the shortcut `sales.price_gram`) is one column: a **Series**, which behaves like a NumPy array with labels. Everything from lesson 0.3 works on it: `sales.price_gram.median()`, `np.log(sales.price_gram)`, `sales.price_gram > 50`.\n\n## Picking rows: filtering\n\nThis line is in almost every lab:\n\n```python\ncollection_sales = sales[sales.collection == \"Lantern Cat\"]\n```\n\nRead it inside out:\n\n1. `sales.collection == \"Lantern Cat\"` compares every row's collection with \"Lantern Cat\", giving True/False per row.\n2. `sales[...]` with that True/False column inside keeps only the True rows.\n\nSo `collection_sales` is a smaller table: just the Lantern Cat sales. Same idea as `prices[is_cheap]` with arrays. Conditions combine with `&` and `|`, each in parentheses:\n\n```python\ncheap_cats = sales[(sales.collection == \"Lantern Cat\") & (sales.price_gram < 10)]\n```\n\nLabs often add `.copy()` after filtering (`sales[...].copy()`). That makes the smaller table independent, so adding columns to it doesn't touch `sales`.\n\n## Adding a column\n\n```python\ncollection_sales[\"log_price\"] = np.log(collection_sales.price_gram)\n```\n\nSquare brackets with a new name on the left creates the column, computed for every row at once.\n\n## Group by: one answer per group\n\n\"The median price of each collection\" is a **groupby**:\n\n```python\nsales.groupby(\"collection\").price_gram.median()\n```\n\nRead it as: split the rows into groups by collection, take the price_gram column of each group, and compute its median. You get a Series with one value per collection. Swap `.median()` for `.mean()`, `.count()`, `.max()`... and swap `\"collection\"` for `\"model\"` to get one answer per model.\n\n## Dates and times\n\n`sales.ts` holds timestamps. `sales.ts.dt.date` gives just the date part, and subtracting two timestamps gives a time span, so this turns timestamps into day numbers 0, 1, 2...:\n\n```python\nday = (sales.ts - sales.ts.min()).dt.days\n```\n\n> **How is this useful?** \"Filter to one collection, add a log-price column, group by model\": that's the first three lines of most labs from Module 1 on.\n",
+   "items": [
+    {
+     "id": "m0-pandas-tables.filter",
+     "type": "choice",
+     "prompt": "What is `sales[sales.price_gram > 100]`?",
+     "choices": [
+      {
+       "text": "A table with only the sales above 100 Gram",
+       "correct": true,
+       "feedback": "Right. The comparison gives True/False per row, and the brackets keep the True rows."
+      },
+      {
+       "text": "True or False: whether any sale is above 100",
+       "feedback": "The comparison is True/False per row, but putting it inside `sales[...]` uses it to pick rows."
+      },
+      {
+       "text": "The prices above 100, as a list of numbers",
+       "feedback": "You get whole rows (every column), not just the prices. `sales.price_gram[sales.price_gram > 100]` would give just the prices."
+      }
+     ]
+    },
+    {
+     "id": "m0-pandas-tables.groupby",
+     "type": "choice",
+     "prompt": "`sales.groupby(\"model\").price_gram.count()` gives...",
+     "choices": [
+      {
+       "text": "How many sales each model has",
+       "correct": true,
+       "feedback": "Right: one number per model."
+      },
+      {
+       "text": "The total number of sales",
+       "feedback": "That would be `len(sales)`. groupby gives one answer per group."
+      },
+      {
+       "text": "The number of different models",
+       "feedback": "That's `sales.model.nunique()`. Here you get a count for each model."
+      }
+     ]
+    },
+    {
+     "id": "m0-pandas-tables.copy",
+     "type": "choice",
+     "prompt": "Why do labs write `sales[sales.collection == \"Lantern Cat\"].copy()` before adding columns?",
+     "choices": [
+      {
+       "text": "So the new table is independent, and adding columns to it doesn't affect `sales`",
+       "correct": true,
+       "feedback": "Right. Without it pandas may warn that you're changing a slice of another table."
+      },
+      {
+       "text": "Filtering doesn't work without it",
+       "feedback": "Filtering works fine without it; `.copy()` is about changing the result safely."
+      },
+      {
+       "text": "It makes the code faster",
+       "feedback": "It's slightly slower, if anything. It's there for safety."
+      }
+     ]
+    }
+   ],
+   "lab": {
+    "title": "Explore the sales table",
+    "intro": "Look at the course's sales table, filter it to one collection, add a log-price column, and find the median price of each model.\n",
+    "predict": "Lantern Cat has about 30 models. Will the most expensive model's median price be closer to 2×, 5× or 20× the cheapest model's?",
+    "starter": "print(\"rows and columns:\", sales.shape)\nprint(sales.head())\n\n# Keep only one collection's sales\ncollection_sales = sales[sales.collection == \"Lantern Cat\"].copy()\nprint(\"Lantern Cat sales:\", len(collection_sales))\n\n# A new column, computed for every row at once\ncollection_sales[\"log_price\"] = np.log(collection_sales.price_gram)\n\n# TODO: the median price_gram of each model (group by \"model\")\nmedian_by_model = None\n\nif median_by_model is not None:\n    in_order = median_by_model.sort_values()\n    print(\"cheapest models:\")\n    print(in_order.head(3))\n    print(\"most expensive models:\")\n    print(in_order.tail(3))\n    print(f\"most expensive / cheapest: {in_order.iloc[-1] / in_order.iloc[0]:.1f}x\")\n",
+    "check": "_m = sales[sales.collection == \"Lantern Cat\"].groupby(\"model\").price_gram.median()\ncheck(median_by_model is not None and len(median_by_model) == len(_m), \"one median per model\")\ncheck(median_by_model is not None and np.allclose(median_by_model.sort_index().to_numpy(), _m.sort_index().to_numpy()), \"medians match\")\n",
+    "solution": "print(\"rows and columns:\", sales.shape)\nprint(sales.head())\ncollection_sales = sales[sales.collection == \"Lantern Cat\"].copy()\nprint(\"Lantern Cat sales:\", len(collection_sales))\ncollection_sales[\"log_price\"] = np.log(collection_sales.price_gram)\nmedian_by_model = collection_sales.groupby(\"model\").price_gram.median()\nin_order = median_by_model.sort_values()\nprint(\"cheapest models:\")\nprint(in_order.head(3))\nprint(\"most expensive models:\")\nprint(in_order.tail(3))\nprint(f\"most expensive / cheapest: {in_order.iloc[-1] / in_order.iloc[0]:.1f}x\")\n",
+    "debrief": "Model alone moves the price several-fold inside one collection, which is why Module 3 prices attributes separately. `.sort_values()` sorts a Series by its values, `.head(3)`/`.tail(3)` take the first or last three, and `.iloc[0]` is \"the item at position 0\" (`.iloc` is how you index a Series by position).\n",
+    "walkthrough": [
+     {
+      "lines": 3,
+      "text": "**Look first.** `sales.shape` is (rows, columns). `sales.head()` prints the first five rows so you can see what each column holds: when the sale happened (`ts`), the collection, the model, backdrop and symbol, the mint number, and the price in Gram.\n\nRun it and read the table. \"What this step made\" is empty because this step only looks.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**Filter to one collection.** Read it inside out. `sales.collection == \"Lantern Cat\"` gives True/False for every row. `sales[...]` keeps the True rows. `.copy()` makes it a separate table so the next step can add a column to it safely.\n\nRun it: `collection_sales` is a table with the same columns but fewer rows.\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Add a column.** `np.log(...)` of the whole price column computes the log of every price, and `collection_sales[\"log_price\"] = ...` stores the result as a new column. Module 1 explains why log prices matter. For now, see that a column was added: the table shown below has one more column at the end.\n"
+     },
+     {
+      "lines": 3,
+      "text": "**TODO: one median per model.** Use the groupby pattern: group the rows by `\"model\"`, take the `price_gram` column, take its median.\n",
+      "hint": "```python\nmedian_by_model = collection_sales.groupby(\"model\").price_gram.median()\n```\n"
+     },
+     {
+      "lines": 7,
+      "text": "**Sort and compare.** `if median_by_model is not None:` skips the block until you've filled in the TODO.\n\n`.sort_values()` sorts the medians from cheapest to most expensive. `.head(3)` and `.tail(3)` are the first and last three. `.iloc[0]` is the item at position 0 (the cheapest) and `.iloc[-1]` the last (the most expensive), so the final line prints how many times pricier the top model is. Compare it with your prediction.\n"
+     }
+    ]
+   }
+  },
+  "m0-plots": {
+   "id": "m0-plots",
+   "title": "0.5 Plots: seeing the numbers",
+   "est_minutes": 35,
+   "kind": "python",
+   "prereqs": [
+    "m0-pandas-tables"
+   ],
+   "sources": [
+    {
+     "label": "Matplotlib: quick start guide",
+     "url": "https://matplotlib.org/stable/users/explain/quick_start.html"
+    }
+   ],
+   "lesson": "A table of 2,000 prices tells you almost nothing at a glance. A picture of them tells you the shape in one second: where most prices sit, how spread out they are, whether a few huge sales stretch the range. Every module in this course asks you to *look* before you model, and **matplotlib** is how you look.\n\n## Getting matplotlib\n\nLabs start with it loaded as `plt` (from `import matplotlib.pyplot as plt`). Making a picture always has the same three parts:\n\n1. **Draw**: one call that puts marks on the picture, like `plt.hist(...)`.\n2. **Label**: say what the axes mean, so you (and future you) can read it.\n3. **Show**: `plt.show()` displays it below the code. Anything drawn after that starts a new picture.\n\n```python\nplt.hist(prices, bins=50)          # draw\nplt.xlabel(\"price (Gram)\")         # label the bottom axis\nplt.ylabel(\"number of sales\")      # label the side axis\nplt.show()                         # display\n```\n\n## The three pictures this course uses most\n\n**Histogram**, `plt.hist(values, bins=50)`: splits the range of values into 50 equal slices (\"bins\") and draws a bar for how many values fall in each. It answers \"what do typical prices look like, and how rare are big ones?\" This is the picture you'll draw most.\n\n**Scatter**, `plt.scatter(x_values, y_values, s=4)`: one dot per item, placed by two numbers. Time of sale against price shows whether prices drift over time. `s=4` makes the dots small, and `alpha=0.4` makes them see-through so piles of dots show up darker.\n\n**Line**, `plt.plot(x_values, y_values)`: connects points in order. Good for things that change smoothly, like average profit as you change your buy price.\n\n## Small additions you'll see in labs\n\n- `plt.axvline(14, color=\"black\")` draws a vertical line at 14 (`axhline` is horizontal). Labs use it to mark a median, a price you'd pay, or zero profit.\n- `plt.yscale(\"log\")` puts the side axis on a log scale, so 10, 100 and 1,000 are evenly spaced. Module 1 explains why prices are easier to read that way.\n- `label=\"...\"` on a draw call, then `plt.legend()`, adds a key when you draw several things on one picture.\n- `color=\"tab:orange\"` picks a color. `bins=` changes how many bars a histogram has.\n\n> **How is this useful?** Before trusting any average, draw the histogram. If one grail sale sits far to the right of everything else, you'll see it immediately, and you'll know the mean is being pulled.\n",
+   "items": [
+    {
+     "id": "m0-plots.hist",
+     "type": "choice",
+     "prompt": "What does each bar of `plt.hist(prices, bins=50)` show?",
+     "choices": [
+      {
+       "text": "How many prices fall inside that slice of the price range",
+       "correct": true,
+       "feedback": "Right. The bar's position is a price range and its height is a count."
+      },
+      {
+       "text": "One sale's price",
+       "feedback": "That's closer to a scatter plot, one dot per sale. A histogram groups the sales into 50 slices and counts each slice."
+      },
+      {
+       "text": "The average price of 50 sales",
+       "feedback": "`bins=50` is the number of slices, not a group size, and nothing is averaged."
+      }
+     ]
+    },
+    {
+     "id": "m0-plots.show",
+     "type": "choice",
+     "prompt": "You call `plt.hist(prices)` and then `plt.xlabel(\"price\")`, but you forget `plt.show()`. What happens in these labs?",
+     "choices": [
+      {
+       "text": "The picture still appears when the code finishes, because the page shows anything left undisplayed",
+       "correct": true,
+       "feedback": "Right, the page shows leftover pictures at the end. Calling `plt.show()` yourself is still the habit to keep, because it decides where one picture ends and the next starts."
+      },
+      {
+       "text": "Python stops with an error",
+       "feedback": "No error. Drawing without showing is allowed."
+      },
+      {
+       "text": "The picture is lost",
+       "feedback": "In these labs it isn't: the page shows leftover pictures when the code finishes."
+      }
+     ]
+    },
+    {
+     "id": "m0-plots.which",
+     "type": "choice",
+     "prompt": "You want to see whether Ice Comet prices drifted up over the last month. Which picture?",
+     "choices": [
+      {
+       "text": "A scatter of time of sale (bottom) against price (side)",
+       "correct": true,
+       "feedback": "Right. Each dot is a sale; a drift shows up as the cloud of dots rising from left to right."
+      },
+      {
+       "text": "A histogram of prices",
+       "feedback": "A histogram throws away *when* each sale happened, so it can't show a drift."
+      },
+      {
+       "text": "A histogram of the times of sale",
+       "feedback": "That shows when sales happened (busy and quiet days), but not their prices."
+      }
+     ]
+    }
+   ],
+   "lab": {
+    "title": "Look at one collection's prices",
+    "intro": "Draw three pictures of Ice Comet's sales: a histogram of prices, a histogram of log prices with the median marked, and a scatter of price over time.\n",
+    "predict": "Will the histogram of raw prices look like a symmetric hill, or lopsided with a long stretch to the right?",
+    "starter": "collection_sales = sales[sales.collection == \"Ice Comet\"]\nprices = collection_sales.price_gram\n\n# Picture 1: a histogram of raw prices\nplt.hist(prices, bins=50)\nplt.xlabel(\"price (Gram)\")\nplt.ylabel(\"number of sales\")\nplt.title(\"Ice Comet: raw prices\")\nplt.show()\n\n# TODO: the log of every price\nlog_prices = None\n# TODO: the median of the log prices\ntypical_log_price = None\n\nif log_prices is not None:\n    plt.hist(log_prices, bins=50, color=\"tab:orange\")\n    if typical_log_price is not None:\n        plt.axvline(typical_log_price, color=\"black\", label=\"median\")\n        plt.legend()\n    plt.xlabel(\"log price\")\n    plt.ylabel(\"number of sales\")\n    plt.title(\"Ice Comet: log prices\")\n    plt.show()\n\n# Picture 3: price over time, one dot per sale\nplt.scatter(collection_sales.ts, prices, s=4, alpha=0.4)\nplt.yscale(\"log\")\nplt.xlabel(\"time of sale\")\nplt.ylabel(\"price (Gram, log axis)\")\nplt.show()\n",
+    "check": "_p = sales[sales.collection == \"Ice Comet\"].price_gram\ncheck(log_prices is not None and len(log_prices) == len(_p) and np.allclose(np.asarray(log_prices), np.log(_p.to_numpy())), \"log_prices is the log of every price\")\ncheck(typical_log_price is not None and abs(float(typical_log_price) - np.median(np.log(_p))) < 1e-9, \"typical_log_price is the median log price\")\n",
+    "solution": "collection_sales = sales[sales.collection == \"Ice Comet\"]\nprices = collection_sales.price_gram\nplt.hist(prices, bins=50)\nplt.xlabel(\"price (Gram)\")\nplt.ylabel(\"number of sales\")\nplt.title(\"Ice Comet: raw prices\")\nplt.show()\nlog_prices = np.log(prices)\ntypical_log_price = np.median(log_prices)\nplt.hist(log_prices, bins=50, color=\"tab:orange\")\nplt.axvline(typical_log_price, color=\"black\", label=\"median\")\nplt.legend()\nplt.xlabel(\"log price\")\nplt.ylabel(\"number of sales\")\nplt.title(\"Ice Comet: log prices\")\nplt.show()\nplt.scatter(collection_sales.ts, prices, s=4, alpha=0.4)\nplt.yscale(\"log\")\nplt.xlabel(\"time of sale\")\nplt.ylabel(\"price (Gram, log axis)\")\nplt.show()\n",
+    "debrief": "Raw prices bunch up on the left with a long tail to the right: a few sales cost several times the typical one. On the log scale the same sales make a much more even hill, with the median near its middle. That change of shape is the whole subject of Module 1's log-scale lesson. The scatter shows each sale as a dot; most of the vertical spread comes from different models and backdrops, which Module 3 prices separately.\n",
+    "walkthrough": [
+     {
+      "lines": 3,
+      "text": "**Pick the data.** This is lesson 0.4's filter: keep the rows where the collection is Ice Comet. `prices` is just the `price_gram` column of those rows.\n\nRun it and look at \"What this step made\": a table and a column of prices.\n"
+     },
+     {
+      "lines": 7,
+      "text": "**Picture 1: draw, label, show.** `plt.hist(prices, bins=50)` draws the histogram. The next three lines label the bottom axis, the side axis and the top. `plt.show()` displays it.\n\nRun it. Before you read on, describe the shape to yourself: where's the tallest bar, and what happens to the right of it?\n"
+     },
+     {
+      "lines": 5,
+      "text": "**Two TODOs.** `np.log` from lesson 0.3 takes the log of every price at once. Then take the median of those logs: `np.median(...)` works on a column too.\n",
+      "hint": "```python\nlog_prices = np.log(prices)\ntypical_log_price = np.median(log_prices)\n```\n"
+     },
+     {
+      "lines": 10,
+      "text": "**Picture 2: log prices with the median marked.** `if log_prices is not None:` skips this whole block until you've done the TODO, so the code still runs before you have.\n\nThe new parts: `color=\"tab:orange\"` picks a color, `plt.axvline(...)` draws a vertical line at the median, and `label=\"median\"` plus `plt.legend()` add a key saying what the line is.\n\nCompare its shape with picture 1. Same sales, different scale.\n"
+     },
+     {
+      "lines": 6,
+      "text": "**Picture 3: price over time.** `plt.scatter(x, y)` puts one dot per sale: time along the bottom, price up the side. `s=4` makes the dots small and `alpha=0.4` makes them see-through, so crowded areas look darker. `plt.yscale(\"log\")` spaces the side axis by multiplying (1, 10, 100) instead of adding.\n\nDo prices drift over the month, or stay level? Most of the up-and-down spread at any moment is different models and backdrops selling at different prices.\n"
+     }
+    ]
+   }
+  },
+  "m0-reading-course-code": {
+   "id": "m0-reading-course-code",
+   "title": "0.6 Reading course code: the last few patterns",
+   "est_minutes": 40,
+   "kind": "python",
+   "prereqs": [
+    "m0-plots"
+   ],
+   "sources": [
+    {
+     "label": "Python tutorial: more control flow (lambda, unpacking)",
+     "url": "https://docs.python.org/3/tutorial/controlflow.html"
+    },
+    {
+     "label": "Python tutorial: list comprehensions",
+     "url": "https://docs.python.org/3/tutorial/datastructures.html#list-comprehensions"
+    }
+   ],
+   "lesson": "You now know enough to read most lab code. This lesson covers the handful of patterns left that show up often and look strange the first time, plus the course's own helper functions. None of them do anything new; they're shorter ways to write things you already know.\n\n## f-strings: numbers inside text\n\n```python\naverage_profit = 2.1157\nprint(f\"average profit: {average_profit:.2f} Gram\")   # average profit: 2.12 Gram\n```\n\nThe `f` before the quote lets you put any value inside `{ }`. After a colon comes the format: `:.2f` is \"2 decimals\", `:+.2f` also shows a + sign on positive numbers, `:.1%` shows 0.297 as 29.7%.\n\n## Unpacking and zip: several names at once\n\n```python\nlow, high = 12.5, 16.0                 # low is 12.5, high is 16.0\nfor buy_price, profit in zip([10, 11], [4.1, 3.1]):\n    print(buy_price, profit)           # 10 4.1, then 11 3.1\n```\n\nA comma on the left of `=` gives each value its own name. `zip(list_a, list_b)` walks two lists side by side, handing you one pair per turn. pandas uses the same idea: `for collection_name, collection_sales in sales.groupby(\"collection\"):` gives you each collection's name and its table.\n\n## List comprehensions: a loop that builds a list, in one line\n\n```python\nreceived = [price * (1 - FEE) for price in prices]\n```\n\nRead it as \"**price × 0.98, for each price in prices**\". It does exactly what this loop does:\n\n```python\nreceived = []\nfor price in prices:\n    received.append(price * (1 - FEE))\n```\n\nYou can add a filter at the end: `[price for price in prices if price > 20]` keeps only the prices above 20.\n\n## lambda: a one-line function without a name\n\n```python\ndef add_fee(price):\n    return price * (1 + FEE)\n\nadd_fee = lambda price: price * (1 + FEE)      # the same function\n```\n\n`lambda inputs: result` makes a small function on the spot. Labs use it when a helper wants *a function* as its input and the function you have needs one extra value filled in. You'll see this exact shape:\n\n```python\nrepeat(lambda random_generator: flip_at(random_generator, 12), times=2000)\n```\n\n`repeat` only knows how to call a function with one input, `random_generator`. The lambda is a tiny function that takes that one input and calls `flip_at` with the buy price 12 filled in.\n\n## Method chains: read left to right\n\n```python\nsales.groupby(\"collection\").price_gram.median().sort_values().round(1)\n```\n\nEach dot takes the result so far and does one more thing to it: group by collection, take the price column, take each group's median, sort them, round them. When a chain confuses you, run it one piece at a time and print each result.\n\n## `.copy()`\n\n`collection_sales = sales[sales.collection == \"Lantern Cat\"].copy()` makes a separate table. Without `.copy()`, pandas may warn when you add a column, because it can't tell whether you meant to change the original too. Use it whenever you filter a table and then add columns to the result.\n\n## The course's own helpers\n\nThese are written in the course's `labkit` file (open it in the Workbench to read the code):\n\n- **`repeat(trial, times=500, seed=0)`** runs `trial(random_generator)` many times with fresh random numbers and collects the results: an array if `trial` returns a number, a table if it returns a dict like `{\"filled\": True, \"profit\": 1.3}`.\n- **`param(\"discount\", 0.1, 0, 0.5)`** (Workbench only) is a number with a slider: the first run uses 0.1, and moving the slider between 0 and 0.5 reruns the code with the new value. `choose(\"method\", \"median\", [\"median\", \"mean\"])` is the same with a dropdown.\n- **`simulate_market(days=60, ...)`** makes a fake collection's sales where you know the true price, so you can check whether a method recovers it.\n- **`walk_forward(pricer, sales)`** and **`score(preds)`** test a pricing function honestly, on days it hasn't seen. Module 8 explains why that matters.\n\n> **How is this useful?** When a lab line looks like noise, it's almost always one of these patterns. Spot the pattern, rewrite the line the long way in your head (or in the code), and it becomes ordinary Python.\n",
+   "items": [
+    {
+     "id": "m0-reading-course-code.comprehension",
+     "type": "choice",
+     "prompt": "What is `[price - 12 for price in [14, 11, 15]]`?",
+     "choices": [
+      {
+       "text": "[2, -1, 3]",
+       "correct": true,
+       "feedback": "Right: price − 12 for each of the three prices."
+      },
+      {
+       "text": "4",
+       "feedback": "Nothing is added up. A list comprehension makes a list with one result per item."
+      },
+      {
+       "text": "[14, 11, 15]",
+       "feedback": "The expression before `for` (`price - 12`) is applied to each item."
+      }
+     ]
+    },
+    {
+     "id": "m0-reading-course-code.fstring",
+     "type": "choice",
+     "prompt": "`share = 0.2974`. What does `print(f\"loss chance: {share:.1%}\")` print?",
+     "choices": [
+      {
+       "text": "loss chance: 29.7%",
+       "correct": true,
+       "feedback": "Right. `%` multiplies by 100 and adds a percent sign; `.1` keeps one decimal."
+      },
+      {
+       "text": "loss chance: 0.3%",
+       "feedback": "The `%` format multiplies by 100 first, so 0.2974 becomes 29.7%."
+      },
+      {
+       "text": "loss chance: {share:.1%}",
+       "feedback": "The `f` before the quote makes Python fill in the braces."
+      }
+     ]
+    },
+    {
+     "id": "m0-reading-course-code.lambda",
+     "type": "choice",
+     "prompt": "In `repeat(lambda random_generator: flip_at(random_generator, 12), times=2000)`, what is the lambda for?",
+     "choices": [
+      {
+       "text": "repeat calls a function with one input; the lambda is that function, with the buy price 12 filled in",
+       "correct": true,
+       "feedback": "Right. It's a small wrapper made on the spot."
+      },
+      {
+       "text": "It runs flip_at 2000 times",
+       "feedback": "repeat does the 2000 runs. The lambda only says what one run is."
+      },
+      {
+       "text": "It makes the random numbers",
+       "feedback": "repeat makes a fresh random_generator and passes it in; the lambda passes it along to flip_at."
+      }
+     ]
+    }
+   ],
+   "lab": {
+    "title": "Which buy prices still make money?",
+    "intro": "A gift resells around 14 Gram, give or take 25%. Write one flip as a function, use `repeat` to run it 2,000 times, then do that for several buy prices at once and find the highest buy price that still makes money on average.\n",
+    "predict": "Typical resale is 14 and the fee is 2%. What's the highest whole-number buy price that still makes a profit on average: 12, 13, 14 or 15?",
+    "starter": "def flip_at(random_generator, buy_price):\n    \"\"\"One flip: a random resale price, minus the fee and what we paid.\"\"\"\n    resale_price = 14 * np.exp(random_generator.normal(0, 0.25))\n    return resale_price * (1 - FEE) - buy_price\n\n# repeat() calls a function with one input (random_generator), 2,000 times.\n# The lambda is that function: it calls flip_at with buy_price 12 filled in.\nprofits_at_12 = repeat(lambda random_generator: flip_at(random_generator, 12), times=2000, seed=1)\nprint(f\"buy at 12: average profit {profits_at_12.mean():.2f} Gram\")\n\n# A list comprehension: the same thing for each buy price, collected in a list\nbuy_prices = [10, 11, 12, 13, 14, 15]\naverage_profits = [repeat(lambda random_generator: flip_at(random_generator, buy_price), times=2000, seed=1).mean() for buy_price in buy_prices]\n\n# zip walks the two lists side by side; unpacking names each pair\nfor buy_price, average_profit in zip(buy_prices, average_profits):\n    print(f\"buy at {buy_price}: average profit {average_profit:+.2f} Gram\")\n\n# TODO: the highest buy price whose average profit is above zero\nhighest_profitable_price = None\nprint(\"highest buy price that still makes money:\", highest_profitable_price)\n\nplt.plot(buy_prices, average_profits, marker=\"o\")\nplt.axhline(0, color=\"black\")\nplt.xlabel(\"buy price (Gram)\")\nplt.ylabel(\"average profit (Gram)\")\nplt.show()\n",
+    "check": "check(highest_profitable_price is not None, \"highest_profitable_price is filled in\")\ncheck(highest_profitable_price == 14, \"the highest buy price with a positive average profit is 14\")\n",
+    "solution": "def flip_at(random_generator, buy_price):\n    \"\"\"One flip: a random resale price, minus the fee and what we paid.\"\"\"\n    resale_price = 14 * np.exp(random_generator.normal(0, 0.25))\n    return resale_price * (1 - FEE) - buy_price\nprofits_at_12 = repeat(lambda random_generator: flip_at(random_generator, 12), times=2000, seed=1)\nprint(f\"buy at 12: average profit {profits_at_12.mean():.2f} Gram\")\nbuy_prices = [10, 11, 12, 13, 14, 15]\naverage_profits = [repeat(lambda random_generator: flip_at(random_generator, buy_price), times=2000, seed=1).mean() for buy_price in buy_prices]\nfor buy_price, average_profit in zip(buy_prices, average_profits):\n    print(f\"buy at {buy_price}: average profit {average_profit:+.2f} Gram\")\nhighest_profitable_price = max([buy_price for buy_price, average_profit in zip(buy_prices, average_profits) if average_profit > 0])\nprint(\"highest buy price that still makes money:\", highest_profitable_price)\nplt.plot(buy_prices, average_profits, marker=\"o\")\nplt.axhline(0, color=\"black\")\nplt.xlabel(\"buy price (Gram)\")\nplt.ylabel(\"average profit (Gram)\")\nplt.show()\n",
+    "debrief": "Buying at 14 still makes about 0.12 Gram on average, even though 14 is the *typical* resale and you pay a 2% fee. That's because the typical (median) resale is 14 but the *average* resale is a bit higher: the random multiplier `np.exp(noise)` stretches upward more than downward. Module 1 covers this gap between median and mean. At 15 you lose money on average.\n\nNotice the line on the plot is perfectly straight. Every buy price used `seed=1`, so every one saw the same 2,000 resale prices, and raising the buy price by 1 lowers every profit by exactly 1.\n",
+    "walkthrough": [
+     {
+      "lines": 5,
+      "text": "**One flip, as a function.** `flip_at` takes two inputs: a random-number generator (to make the random resale price) and the buy price. The second line in quotes is a docstring, a note saying what the function does. The rest is lesson 0.3's resale price and lesson 0.1's profit formula.\n\nRunning this step only *defines* the function, so nothing prints. \"What this step made\" shows `flip_at` and its inputs.\n"
+     },
+     {
+      "lines": 5,
+      "text": "**repeat plus a lambda.** `repeat(...)` wants a function it can call with just one input, `random_generator`. `flip_at` needs two. The lambda bridges them: `lambda random_generator: flip_at(random_generator, 12)` is a tiny function that takes the one input and calls `flip_at` with 12 filled in.\n\n`repeat` runs it 2,000 times and gives back an array of 2,000 profits. The f-string prints its mean with 2 decimals (`:.2f`).\n"
+     },
+     {
+      "lines": 4,
+      "text": "**A list comprehension.** Read the long line from the `for` at the end: \"for each buy_price in buy_prices, run repeat with that buy price and take the mean\". The result is a list of six averages, one per buy price.\n\nIt's the same as writing a loop that starts with an empty list and appends each average. Compare `average_profits` below with the list of prices.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**zip and unpacking.** `zip(buy_prices, average_profits)` hands over one pair per turn: (10, its average), (11, its average), and so on. `for buy_price, average_profit in ...` gives the two halves of each pair their own names. `:+.2f` prints a + or − sign, so losses stand out.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**TODO.** You want the largest buy price whose average profit is above zero. Two ways:\n\n- A loop: start with `highest_profitable_price = None`, walk the pairs with zip, and whenever `average_profit > 0`, set it to that `buy_price` (the prices are in increasing order, so the last one kept is the highest).\n- One line: a list comprehension with an `if` filter, inside `max(...)`.\n",
+      "hint": "```python\nhighest_profitable_price = max([buy_price for buy_price, average_profit in zip(buy_prices, average_profits) if average_profit > 0])\n```\n"
+     },
+     {
+      "lines": 5,
+      "text": "**A line plot.** `plt.plot(x, y, marker=\"o\")` draws the six averages joined by a line, with a dot at each. `plt.axhline(0)` is a horizontal line at zero profit. Where the line crosses zero is the break-even buy price.\n"
+     }
+    ]
+   }
+  },
   "m1-listings-vs-sales": {
    "id": "m1-listings-vs-sales",
    "title": "1.1 Listings, sales, and what to log",
@@ -2947,6 +3651,22 @@
   ".ppf": {
    "kind": "method",
    "text": "`.ppf(q)`: the **quantile function** of a distribution: the value it falls below with probability q."
+  },
+  ".head": {
+   "kind": "method",
+   "text": "`table.head()` gives the first 5 rows (or `head(3)` for 3). The quickest way to see what a table or column holds."
+  },
+  ".tail": {
+   "kind": "method",
+   "text": "`table.tail()` gives the last 5 rows (`tail(3)` for 3). After `.sort_values()`, the tail is the largest values."
+  },
+  ".iloc": {
+   "kind": "method",
+   "text": "Pick by **position**: `series.iloc[0]` is the first item, `series.iloc[-1]` the last. Square brackets, not parentheses."
+  },
+  "plt.yscale": {
+   "kind": "function",
+   "text": "`plt.yscale(\"log\")`: put the side (y) axis on a log scale, so 1, 10, 100 are evenly spaced. Useful for prices."
   }
  }
 }

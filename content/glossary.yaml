@@ -742,3 +742,17 @@ plt.fill_between:
 .ppf:
   kind: method
   text: "`.ppf(q)`: the **quantile function** of a distribution: the value it falls below with probability q."
+
+# ---------- added for Module 0 ----------
+.head:
+  kind: method
+  text: "`table.head()` gives the first 5 rows (or `head(3)` for 3). The quickest way to see what a table or column holds."
+.tail:
+  kind: method
+  text: "`table.tail()` gives the last 5 rows (`tail(3)` for 3). After `.sort_values()`, the tail is the largest values."
+.iloc:
+  kind: method
+  text: "Pick by **position**: `series.iloc[0]` is the first item, `series.iloc[-1]` the last. Square brackets, not parentheses."
+plt.yscale:
+  kind: function
+  text: "`plt.yscale(\"log\")`: put the side (y) axis on a log scale, so 1, 10, 100 are evenly spaced. Useful for prices."

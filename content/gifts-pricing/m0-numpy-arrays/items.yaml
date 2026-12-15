@@ -1,0 +1,33 @@
+items:
+  - id: m0-numpy-arrays.share
+    type: numeric
+    prompt: "`profits = np.array([2.0, -1.0, 0.5, -0.5, 3.0])`. What is `(profits < 0).mean()`?"
+    answer:
+      value: 0.4
+      tol: 0.001
+      misconceptions:
+        - {value: 2, tol: 0.001, feedback: "That's how many are negative. `.mean()` turns the count into a share: 2 out of 5."}
+        - {value: 0.8, tol: 0.001, feedback: "That's the mean of the profits. The parentheses make it the mean of the True/False array instead."}
+    explanation: "`profits < 0` is [False, True, False, True, False]. True counts as 1, so the mean is 2/5 = 0.4: 40% of flips lost money."
+  - id: m0-numpy-arrays.vector
+    type: choice
+    prompt: "`prices` is a NumPy array of 1,000 prices. What does `prices * 0.98` give?"
+    choices:
+      - text: "A new array of 1,000 values, each price times 0.98"
+        correct: true
+        feedback: "Right. Arithmetic on an array applies to every item."
+      - text: "One number: the total times 0.98"
+        feedback: "Nothing is added up. You'd need `.sum()` for that."
+      - text: "An error: you need a loop"
+        feedback: "That's true for plain lists, but arrays do math on every item at once."
+  - id: m0-numpy-arrays.seed
+    type: choice
+    prompt: "Why does every lab create its generator with a fixed seed, like `np.random.default_rng(1)`?"
+    choices:
+      - text: "So the 'random' numbers are the same each run and the results are repeatable"
+        correct: true
+        feedback: "Right. Same seed, same sequence of numbers."
+      - text: "So the numbers are more random"
+        feedback: "The seed doesn't change how random they look, only which sequence you get."
+      - text: "Because Python can't make random numbers without it"
+        feedback: "Without a seed you'd get different numbers each run, which makes results hard to compare."

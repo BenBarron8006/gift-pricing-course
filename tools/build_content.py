@@ -65,6 +65,20 @@ def check_item(it, where):
         fail(f"{where} {it['id']}: explain item needs model_answer")
 
 
+def check_walkthrough(steps, code, where):
+    """Steps cover the code exactly, in order: their `lines` add up to the code's line count."""
+    if steps is None:
+        return
+    n_lines = len(code.rstrip("\n").split("\n"))
+    total = 0
+    for i, st in enumerate(steps):
+        if not isinstance(st.get("lines"), int) or st["lines"] < 1 or not st.get("text"):
+            fail(f"{where}: walkthrough step {i + 1} needs lines (a positive number) and text")
+        total += st["lines"]
+    if total != n_lines:
+        fail(f"{where}: walkthrough steps cover {total} lines but the code has {n_lines}")
+
+
 def main():
     course_id = sys.argv[1] if len(sys.argv) > 1 else "gifts-pricing"
     cdir = ROOT / "content" / course_id
@@ -100,6 +114,7 @@ def main():
                 for k in ("title", "predict", "starter", "check", "solution"):
                     if not lab.get(k):
                         fail(f"{sid}: lab.yaml missing {k}")
+                check_walkthrough(lab.get("walkthrough"), lab["starter"], f"{sid}/lab.yaml")
                 meta["lab"] = lab
             for p in meta.get("prereqs", []):
                 if p not in skills:
@@ -116,6 +131,7 @@ def main():
             fail(f"workbench/{ep.name}: duplicate id {e['id']}")
         if e.get("skill") and e["skill"] not in skills:
             fail(f"workbench/{ep.name}: unknown skill {e['skill']}")
+        check_walkthrough(e.get("walkthrough"), e["code"], f"workbench/{ep.name}")
         seen_exp.add(e["id"])
         exps.append(e)
     course["experiments"] = exps
