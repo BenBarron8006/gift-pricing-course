@@ -4,22 +4,24 @@ intro: |
 predict: "Looking only at the setup (36 round trips, a modest edge, 12 variants tried), which gate checks do you expect to pass?"
 starter: |
   from statistics import NormalDist
-  Z = NormalDist()
-  rng = np.random.default_rng(9)
+  normal_dist = NormalDist()
+  random_generator = np.random.default_rng(9)
 
   # --- synthetic paper log (replace with yours) ---
-  n_obs = 400
-  actual = np.exp(rng.normal(3, 0.3, n_obs) + rng.standard_t(4, n_obs) * 0.12)
-  pred_lo, pred_hi = np.exp(3 - 0.52) * np.ones(n_obs), np.exp(3 + 0.52) * np.ones(n_obs)
+  n_predictions = 400
+  actual = np.exp(random_generator.normal(3, 0.3, n_predictions) + random_generator.standard_t(4, n_predictions) * 0.12)
+  pred_lo = np.exp(3 - 0.52) * np.ones(n_predictions)
+  pred_hi = np.exp(3 + 0.52) * np.ones(n_predictions)
   coverage_log = pd.DataFrame(dict(pred_lo=pred_lo, pred_hi=pred_hi, actual=actual))
 
-  k = 36
-  buy = np.exp(rng.normal(2.6, 0.4, k))
-  sell = buy * np.exp(rng.normal(0.07, 0.12, k))
-  fx_buy = 2.0 * np.exp(rng.normal(0, 0.02, k)); fx_sell = fx_buy * np.exp(rng.normal(-0.005, 0.03, k))
-  trades = pd.DataFrame(dict(buy_gram=buy, sell_gram=sell, fx_buy=fx_buy, fx_sell=fx_sell))
-  variant_srs = rng.normal(0.05, 0.08, 12)    # per-trade Sharpes of the 12 variants you tried in backtests
-  BANKROLL, DD_LIMIT = 500.0, 0.20
+  n_trades = 36
+  buy_prices = np.exp(random_generator.normal(2.6, 0.4, n_trades))
+  sell_prices = buy_prices * np.exp(random_generator.normal(0.07, 0.12, n_trades))
+  fx_buy = 2.0 * np.exp(random_generator.normal(0, 0.02, n_trades))
+  fx_sell = fx_buy * np.exp(random_generator.normal(-0.005, 0.03, n_trades))
+  trades = pd.DataFrame(dict(buy_gram=buy_prices, sell_gram=sell_prices, fx_buy=fx_buy, fx_sell=fx_sell))
+  variant_sharpes = random_generator.normal(0.05, 0.08, 12)    # per-trade Sharpes of the 12 variants you tried in backtests
+  BANKROLL, MAX_DRAWDOWN_LIMIT = 500.0, 0.20
   checked_tax_and_terms = False                # set True only once you actually have
   # ------------------------------------------------
 
@@ -27,26 +29,28 @@ starter: |
   trades["pnl_usd"] = None # TODO: sell_gram * (1 - FEE) * fx_sell - buy_gram * fx_buy
   total_pnl = None         # TODO
   equity = None            # TODO: BANKROLL + cumulative pnl, starting with BANKROLL itself
-  max_dd = None            # TODO: max of (running peak - equity) / running peak
+  max_drawdown = None            # TODO: max of (running peak - equity) / running peak
 
-  ret = None               # per-trade return: pnl_usd / (buy_gram * fx_buy)
-  sr = None                # TODO: ret.mean() / ret.std(ddof=1)
-  if sr is not None:
-      g = 0.5772156649
-      N = len(variant_srs)
-      sr0 = np.std(variant_srs, ddof=1) * ((1 - g) * Z.inv_cdf(1 - 1 / N) + g * Z.inv_cdf(1 - 1 / (N * np.e)))
-      r = np.asarray(ret); skew = ((r - r.mean())**3).mean() / r.std()**3; kurt = ((r - r.mean())**4).mean() / r.std()**4
-      dsr = Z.cdf((sr - sr0) * np.sqrt(len(r) - 1) / np.sqrt(1 - skew * sr + (kurt - 1) / 4 * sr**2))
+  trade_returns = None               # per-trade return: pnl_usd / (buy_gram * fx_buy)
+  sharpe = None                # TODO: trade_returns.mean() / trade_returns.std(ddof=1)
+  if sharpe is not None:
+      EULER_GAMMA = 0.5772156649
+      n_variants = len(variant_sharpes)
+      luck_benchmark = np.std(variant_sharpes, ddof=1) * ((1 - EULER_GAMMA) * normal_dist.inv_cdf(1 - 1 / n_variants) + EULER_GAMMA * normal_dist.inv_cdf(1 - 1 / (n_variants * np.e)))
+      returns_array = np.asarray(trade_returns)
+      skew = ((returns_array - returns_array.mean())**3).mean() / returns_array.std()**3
+      kurtosis = ((returns_array - returns_array.mean())**4).mean() / returns_array.std()**4
+      deflated_sharpe = normal_dist.cdf((sharpe - luck_benchmark) * np.sqrt(len(returns_array) - 1) / np.sqrt(1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2))
 
       gate = {
           "coverage 85-95%": 0.85 <= coverage <= 0.95,
           "P&L > 0": total_pnl > 0,
-          "deflated Sharpe > 0.5": dsr > 0.5,
+          "deflated Sharpe > 0.5": deflated_sharpe > 0.5,
           ">= 30 round trips": len(trades) >= 30,
-          f"drawdown <= {DD_LIMIT:.0%}": max_dd <= DD_LIMIT,
+          f"drawdown <= {MAX_DRAWDOWN_LIMIT:.0%}": max_drawdown <= MAX_DRAWDOWN_LIMIT,
           "tax and terms checked": checked_tax_and_terms,
       }
-      print(f"coverage {coverage:.1%} | P&L ${total_pnl:.2f} | SR/trade {sr:.3f} vs luck {sr0:.3f}, DSR {dsr:.2f} | trips {len(trades)} | max DD {max_dd:.1%}")
+      print(f"coverage {coverage:.1%} | P&L ${total_pnl:.2f} | SR/trade {sharpe:.3f} vs luck {luck_benchmark:.3f}, DSR {deflated_sharpe:.2f} | trips {len(trades)} | max DD {max_drawdown:.1%}")
       for name, ok in gate.items():
           print(("PASS " if ok else "FAIL ") + name)
       print("GO" if all(gate.values()) else "NO-GO")
@@ -57,49 +61,56 @@ check: |
   _dd = ((np.maximum.accumulate(_eq) - _eq) / np.maximum.accumulate(_eq)).max()
   check(coverage is not None and abs(coverage - _cov) < 1e-9, "coverage")
   check(total_pnl is not None and abs(total_pnl - _pnl.sum()) < 1e-6, "total P&L after fee and FX")
-  check(max_dd is not None and abs(max_dd - _dd) < 1e-9, "max drawdown from the running peak")
-  check(sr is not None, "Sharpe per trade computed")
+  check(max_drawdown is not None and abs(max_drawdown - _dd) < 1e-9, "max drawdown from the running peak")
+  check(sharpe is not None, "Sharpe per trade computed")
 solution: |
   from statistics import NormalDist
-  Z = NormalDist()
-  rng = np.random.default_rng(9)
-  n_obs = 400
-  actual = np.exp(rng.normal(3, 0.3, n_obs) + rng.standard_t(4, n_obs) * 0.12)
-  pred_lo, pred_hi = np.exp(3 - 0.52) * np.ones(n_obs), np.exp(3 + 0.52) * np.ones(n_obs)
+  normal_dist = NormalDist()
+  random_generator = np.random.default_rng(9)
+  n_predictions = 400
+  actual = np.exp(random_generator.normal(3, 0.3, n_predictions) + random_generator.standard_t(4, n_predictions) * 0.12)
+  pred_lo = np.exp(3 - 0.52) * np.ones(n_predictions)
+  pred_hi = np.exp(3 + 0.52) * np.ones(n_predictions)
   coverage_log = pd.DataFrame(dict(pred_lo=pred_lo, pred_hi=pred_hi, actual=actual))
-  k = 36
-  buy = np.exp(rng.normal(2.6, 0.4, k))
-  sell = buy * np.exp(rng.normal(0.07, 0.12, k))
-  fx_buy = 2.0 * np.exp(rng.normal(0, 0.02, k)); fx_sell = fx_buy * np.exp(rng.normal(-0.005, 0.03, k))
-  trades = pd.DataFrame(dict(buy_gram=buy, sell_gram=sell, fx_buy=fx_buy, fx_sell=fx_sell))
-  variant_srs = rng.normal(0.05, 0.08, 12)
-  BANKROLL, DD_LIMIT = 500.0, 0.20
+  n_trades = 36
+  buy_prices = np.exp(random_generator.normal(2.6, 0.4, n_trades))
+  sell_prices = buy_prices * np.exp(random_generator.normal(0.07, 0.12, n_trades))
+  fx_buy = 2.0 * np.exp(random_generator.normal(0, 0.02, n_trades))
+  fx_sell = fx_buy * np.exp(random_generator.normal(-0.005, 0.03, n_trades))
+  trades = pd.DataFrame(dict(buy_gram=buy_prices, sell_gram=sell_prices, fx_buy=fx_buy, fx_sell=fx_sell))
+  variant_sharpes = random_generator.normal(0.05, 0.08, 12)
+  BANKROLL, MAX_DRAWDOWN_LIMIT = 500.0, 0.20
   checked_tax_and_terms = False
   coverage = ((coverage_log.actual >= coverage_log.pred_lo) & (coverage_log.actual <= coverage_log.pred_hi)).mean()
   trades["pnl_usd"] = trades.sell_gram * (1 - FEE) * trades.fx_sell - trades.buy_gram * trades.fx_buy
   total_pnl = trades.pnl_usd.sum()
   equity = np.r_[BANKROLL, BANKROLL + trades.pnl_usd.cumsum().to_numpy()]
-  peak = np.maximum.accumulate(equity)
-  max_dd = ((peak - equity) / peak).max()
-  ret = trades.pnl_usd / (trades.buy_gram * trades.fx_buy)
-  sr = ret.mean() / ret.std(ddof=1)
-  g = 0.5772156649
-  N = len(variant_srs)
-  sr0 = np.std(variant_srs, ddof=1) * ((1 - g) * Z.inv_cdf(1 - 1 / N) + g * Z.inv_cdf(1 - 1 / (N * np.e)))
-  r = np.asarray(ret); skew = ((r - r.mean())**3).mean() / r.std()**3; kurt = ((r - r.mean())**4).mean() / r.std()**4
-  dsr = Z.cdf((sr - sr0) * np.sqrt(len(r) - 1) / np.sqrt(1 - skew * sr + (kurt - 1) / 4 * sr**2))
+  running_peak = np.maximum.accumulate(equity)
+  max_drawdown = ((running_peak - equity) / running_peak).max()
+  trade_returns = trades.pnl_usd / (trades.buy_gram * trades.fx_buy)
+  sharpe = trade_returns.mean() / trade_returns.std(ddof=1)
+  EULER_GAMMA = 0.5772156649
+  n_variants = len(variant_sharpes)
+  luck_benchmark = np.std(variant_sharpes, ddof=1) * ((1 - EULER_GAMMA) * normal_dist.inv_cdf(1 - 1 / n_variants) + EULER_GAMMA * normal_dist.inv_cdf(1 - 1 / (n_variants * np.e)))
+  returns_array = np.asarray(trade_returns)
+  skew = ((returns_array - returns_array.mean())**3).mean() / returns_array.std()**3
+  kurtosis = ((returns_array - returns_array.mean())**4).mean() / returns_array.std()**4
+  deflated_sharpe = normal_dist.cdf((sharpe - luck_benchmark) * np.sqrt(len(returns_array) - 1) / np.sqrt(1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2))
   gate = {
       "coverage 85-95%": 0.85 <= coverage <= 0.95,
       "P&L > 0": total_pnl > 0,
-      "deflated Sharpe > 0.5": dsr > 0.5,
+      "deflated Sharpe > 0.5": deflated_sharpe > 0.5,
       ">= 30 round trips": len(trades) >= 30,
-      f"drawdown <= {DD_LIMIT:.0%}": max_dd <= DD_LIMIT,
+      f"drawdown <= {MAX_DRAWDOWN_LIMIT:.0%}": max_drawdown <= MAX_DRAWDOWN_LIMIT,
       "tax and terms checked": checked_tax_and_terms,
   }
-  print(f"coverage {coverage:.1%} | P&L ${total_pnl:.2f} | SR/trade {sr:.3f} vs luck {sr0:.3f}, DSR {dsr:.2f} | trips {len(trades)} | max DD {max_dd:.1%}")
+  print(f"coverage {coverage:.1%} | P&L ${total_pnl:.2f} | SR/trade {sharpe:.3f} vs luck {luck_benchmark:.3f}, DSR {deflated_sharpe:.2f} | trips {len(trades)} | max DD {max_drawdown:.1%}")
   for name, ok in gate.items():
       print(("PASS " if ok else "FAIL ") + name)
   print("GO" if all(gate.values()) else "NO-GO")
-  plt.plot(equity); plt.title("paper equity ($)"); plt.xlabel("trade"); plt.show()
+  plt.plot(equity)
+  plt.title("paper equity ($)")
+  plt.xlabel("trade")
+  plt.show()
 debrief: |
   It's a NO-GO only because the tax and terms check is honestly unchecked; every numeric check passes. Still read the numbers, not just the PASS lines: a DSR of about 0.8 means roughly a 1-in-5 chance the edge is luck, and \$33 on a \$500 bankroll over a month is small enough that one bad week could erase it. Passing the gate means "allowed to start small", not "proven". When your real log arrives, replace the synthetic block and rerun. If it fails, go back to the module that owns the failing check.

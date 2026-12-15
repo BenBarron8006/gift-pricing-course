@@ -1,49 +1,53 @@
 title: Find the MLE by brute force, then check the formula
 intro: |
   Use the first 20 Tiny Rocket sales. Compute the log-likelihood on a grid of $(\mu, \sigma)$ values, find the best one, and compare with the closed-form answer.
-predict: "Will the grid's best σ be closer to `y.std(ddof=0)` or `y.std(ddof=1)`?"
+predict: "Will the grid's best σ be closer to `log_prices.std(ddof=0)` or `log_prices.std(ddof=1)`?"
 starter: |
-  y = np.log(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[:20])
-  n = len(y)
+  log_prices = np.log(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[:20])
+  n_sales = len(log_prices)
 
-  def loglik(mu, sigma):
-      # TODO: normal log-likelihood of y (you can drop constants)
+  def log_likelihood(mean_guess, sd_guess):
+      # TODO: normal log-likelihood of log_prices (you can drop constants)
       return None
 
-  mus = np.linspace(y.mean() - 0.5, y.mean() + 0.5, 401)
-  sigmas = np.linspace(0.1, 1.2, 441)
-  grid = np.array([[loglik(m, s) for s in sigmas] for m in mus]) if loglik(1, 1) is not None else None
+  mean_guesses = np.linspace(log_prices.mean() - 0.5, log_prices.mean() + 0.5, 401)
+  sd_guesses = np.linspace(0.1, 1.2, 441)
+  likelihood_grid = np.array([[log_likelihood(mean_guess, sd_guess) for sd_guess in sd_guesses] for mean_guess in mean_guesses]) if log_likelihood(1, 1) is not None else None
 
-  mu_hat = sigma_hat = None
-  if grid is not None:
-      i, j = np.unravel_index(np.argmax(grid), grid.shape)
-      mu_hat, sigma_hat = mus[i], sigmas[j]
-      print("grid MLE:", round(mu_hat, 4), round(sigma_hat, 4))
-      print("formula: ", round(y.mean(), 4), round(y.std(ddof=0), 4), "(ddof=1:", round(y.std(ddof=1), 4), ")")
+  best_mean = best_sd = None
+  if likelihood_grid is not None:
+      best_row, best_col = np.unravel_index(np.argmax(likelihood_grid), likelihood_grid.shape)
+      best_mean, best_sd = mean_guesses[best_row], sd_guesses[best_col]
+      print("grid MLE:", round(best_mean, 4), round(best_sd, 4))
+      print("formula: ", round(log_prices.mean(), 4), round(log_prices.std(ddof=0), 4), "(ddof=1:", round(log_prices.std(ddof=1), 4), ")")
 
   pi_low = pi_high = None   # TODO: 90% log-normal PI for the next sale, in Gram
   print("90% PI:", pi_low, pi_high)
 check: |
-  check(mu_hat is not None and abs(mu_hat - y.mean()) < 0.003, "grid mu matches the sample mean of logs")
-  check(sigma_hat is not None and abs(sigma_hat - y.std(ddof=0)) < 0.003, "grid sigma matches the ddof=0 sd")
-  _h = 1.645 * y.std(ddof=0) * np.sqrt(1 + 1 / n)
-  check(pi_low is not None and abs(np.log(pi_low) - (y.mean() - _h)) < 0.02 and abs(np.log(pi_high) - (y.mean() + _h)) < 0.02, "PI = exp(mu ± 1.645 sigma sqrt(1 + 1/n))")
+  check(best_mean is not None and abs(best_mean - log_prices.mean()) < 0.003, "grid mu matches the sample mean of logs")
+  check(best_sd is not None and abs(best_sd - log_prices.std(ddof=0)) < 0.003, "grid sigma matches the ddof=0 sd")
+  _h = 1.645 * log_prices.std(ddof=0) * np.sqrt(1 + 1 / n_sales)
+  check(pi_low is not None and abs(np.log(pi_low) - (log_prices.mean() - _h)) < 0.02 and abs(np.log(pi_high) - (log_prices.mean() + _h)) < 0.02, "PI = exp(mu ± 1.645 sigma sqrt(1 + 1/n))")
 solution: |
-  y = np.log(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[:20])
-  n = len(y)
-  def loglik(mu, sigma):
-      return -n * np.log(sigma) - ((y - mu) ** 2).sum() / (2 * sigma ** 2)
-  mus = np.linspace(y.mean() - 0.5, y.mean() + 0.5, 401)
-  sigmas = np.linspace(0.1, 1.2, 441)
-  grid = np.array([[loglik(m, s) for s in sigmas] for m in mus])
-  i, j = np.unravel_index(np.argmax(grid), grid.shape)
-  mu_hat, sigma_hat = mus[i], sigmas[j]
-  print("grid MLE:", round(mu_hat, 4), round(sigma_hat, 4))
-  print("formula: ", round(y.mean(), 4), round(y.std(ddof=0), 4), "(ddof=1:", round(y.std(ddof=1), 4), ")")
-  h = 1.645 * sigma_hat * np.sqrt(1 + 1 / n)
-  pi_low, pi_high = np.exp(mu_hat - h), np.exp(mu_hat + h)
+  log_prices = np.log(sales.loc[sales.collection == "Tiny Rocket", "price_gram"].to_numpy()[:20])
+  n_sales = len(log_prices)
+  def log_likelihood(mean_guess, sd_guess):
+      return -n_sales * np.log(sd_guess) - ((log_prices - mean_guess) ** 2).sum() / (2 * sd_guess ** 2)
+  mean_guesses = np.linspace(log_prices.mean() - 0.5, log_prices.mean() + 0.5, 401)
+  sd_guesses = np.linspace(0.1, 1.2, 441)
+  likelihood_grid = np.array([[log_likelihood(mean_guess, sd_guess) for sd_guess in sd_guesses] for mean_guess in mean_guesses])
+  best_row, best_col = np.unravel_index(np.argmax(likelihood_grid), likelihood_grid.shape)
+  best_mean, best_sd = mean_guesses[best_row], sd_guesses[best_col]
+  print("grid MLE:", round(best_mean, 4), round(best_sd, 4))
+  print("formula: ", round(log_prices.mean(), 4), round(log_prices.std(ddof=0), 4), "(ddof=1:", round(log_prices.std(ddof=1), 4), ")")
+  half_width = 1.645 * best_sd * np.sqrt(1 + 1 / n_sales)
+  pi_low, pi_high = np.exp(best_mean - half_width), np.exp(best_mean + half_width)
   print("90% PI:", round(pi_low, 1), round(pi_high, 1))
-  plt.contour(sigmas, mus, grid, levels=30); plt.xlabel("sigma"); plt.ylabel("mu")
-  plt.plot(sigma_hat, mu_hat, "r*", ms=12); plt.title("log-likelihood"); plt.show()
+  plt.contour(sd_guesses, mean_guesses, likelihood_grid, levels=30)
+  plt.xlabel("sigma")
+  plt.ylabel("mu")
+  plt.plot(best_sd, best_mean, "r*", ms=12)
+  plt.title("log-likelihood")
+  plt.show()
 debrief: |
   The grid lands on the closed form with `ddof=0`: the MLE divides by $n$. The contour plot shows the likelihood is a hill; Module 4 will turn this same hill into a posterior by multiplying by a prior.

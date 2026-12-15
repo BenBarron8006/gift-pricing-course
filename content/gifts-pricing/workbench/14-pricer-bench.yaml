@@ -8,55 +8,60 @@ predict: >-
 code: |
   # The market. Each slider changes the world your pricer has to survive.
   vol = param("market volatility per day", 0.03, 0.0, 0.10, 0.005)
-  per_day = param("sales per day", 15, 1, 80)
+  sales_per_day = param("sales per day", 15, 1, 80)
   shock = param("hype shock on day 40", 0.0, -0.6, 0.6, 0.05)
-  tails = choose("noise", "heavy tails", ["normal", "heavy tails"])
-  seed = param("seed (a different market)", 1, 1, 20)
+  noise_type = choose("noise", "heavy tails", ["normal", "heavy tails"])
+  market_seed = param("seed (a different market)", 1, 1, 20)
 
-  mk = simulate_market(days=70, sales_per_day=per_day, vol=vol, shock_day=40, shock=shock,
-                       noise=0.25, tails=4 if tails == "heavy tails" else 0,
-                       n_models=12, model_sd=0.35, seed=seed)
+  market = simulate_market(days=70, sales_per_day=sales_per_day, vol=vol, shock_day=40, shock=shock,
+                       noise=0.25, tails=4 if noise_type == "heavy tails" else 0,
+                       n_models=12, model_sd=0.35, seed=market_seed)
 
   # ---- baselines ----
   def last_price(history, today):
-      p = history.price.iloc[-1]
-      return p, p / 1.6, p * 1.6
+      last_sale_price = history.price.iloc[-1]
+      return last_sale_price, last_sale_price / 1.6, last_sale_price * 1.6
 
   def rolling_median(history, today, days=7):
-      recent = history[history.day > history.day.max() - days]
-      y = np.log(recent.price)
-      c = y.median()
-      q = np.quantile(np.abs(y - c), 0.9)
-      return np.exp(c), np.exp(c - q), np.exp(c + q)
+      recent_sales = history[history.day > history.day.max() - days]
+      log_price = np.log(recent_sales.price)
+      center = log_price.median()
+      half_width = np.quantile(np.abs(log_price - center), 0.9)
+      return np.exp(center), np.exp(center - half_width), np.exp(center + half_width)
 
   # ---- YOUR pricer: edit this ----
   def my_pricer(history, today):
       """Recent market level + each model's premium (shrunk), interval from recent errors."""
-      y = np.log(history.price)
-      day_level = y.groupby(history.day).transform("median")
-      resid = y - day_level                                # how far each sale was from its day
-      g = resid.groupby(history.model)
-      premium = g.sum() / (g.count() + 5)                  # shrink thin models toward 0
-      recent = history.day > history.day.max() - 7
-      level = (y - premium.reindex(history.model).to_numpy())[recent].median()
-      point = level + premium.reindex(today.model).fillna(0).to_numpy()
-      fitted = level + premium.reindex(history.model[recent]).to_numpy()
-      q = np.quantile(np.abs(y[recent] - fitted), 0.9)
-      return np.exp(point), np.exp(point - q), np.exp(point + q)
+      log_price = np.log(history.price)
+      daily_median = log_price.groupby(history.day).transform("median")
+      gap_from_day_median = log_price - daily_median                                # how far each sale was from its day
+      by_model = gap_from_day_median.groupby(history.model)
+      model_premium = by_model.sum() / (by_model.count() + 5)                  # shrink thin models toward 0
+      is_recent = history.day > history.day.max() - 7                         # True for the last 7 days
+      market_level = (log_price - model_premium.reindex(history.model).to_numpy())[is_recent].median()
+      predicted_log_price = market_level + model_premium.reindex(today.model).fillna(0).to_numpy()
+      fitted_log_price = market_level + model_premium.reindex(history.model[is_recent]).to_numpy()
+      half_width = np.quantile(np.abs(log_price[is_recent] - fitted_log_price), 0.9)
+      return np.exp(predicted_log_price), np.exp(predicted_log_price - half_width), np.exp(predicted_log_price + half_width)
 
   pricers = {"last price": last_price, "rolling median": rolling_median, "my pricer": my_pricer}
-  print(scoreboard(pricers, mk, start_day=10).to_string())
+  print(scoreboard(pricers, market, start_day=10).to_string())
   print("\ntrue_mae: error against the true price (the one that matters). coverage: aim for 0.90.")
 
-  preds = walk_forward(my_pricer, mk, start_day=10)
-  daily = preds.assign(err=np.log(preds.point / preds.true_price)).groupby("day").err.mean()
-  fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
-  ax[0].plot(mk.groupby("day").true_price.median(), "k", label="true market (median model)")
-  ax[0].plot(mk.groupby("day").price.median(), ".", alpha=0.5, label="daily median sale")
-  ax[0].set_ylabel("Gram"); ax[0].legend(); ax[0].set_title("the market")
-  ax[1].plot(daily, label="my pricer: avg log error vs truth")
-  ax[1].axhline(0, color="k", lw=1); ax[1].axvline(40, color="gray", lw=1)
-  ax[1].legend(); ax[1].set_title("bias by day")
+  predictions = walk_forward(my_pricer, market, start_day=10)
+  predictions["log_error"] = np.log(predictions.point / predictions.true_price)
+  daily_bias = predictions.groupby("day").log_error.mean()
+  fig, axes = plt.subplots(1, 2, figsize=(10, 3.6))
+  axes[0].plot(market.groupby("day").true_price.median(), "k", label="true market (median model)")
+  axes[0].plot(market.groupby("day").price.median(), ".", alpha=0.5, label="daily median sale")
+  axes[0].set_ylabel("Gram")
+  axes[0].legend()
+  axes[0].set_title("the market")
+  axes[1].plot(daily_bias, label="my pricer: avg log error vs truth")
+  axes[1].axhline(0, color="k", lw=1)
+  axes[1].axvline(40, color="gray", lw=1)
+  axes[1].legend()
+  axes[1].set_title("bias by day")
   plt.show()
 try:
   - >-

@@ -55,8 +55,8 @@ sandbox_starter: |
   print(sales.groupby("collection")["price_gram"].median().round(2))
 
   sales["log_price"] = np.log(sales["price_gram"])
-  for c, g in sales.groupby("collection"):
-      plt.hist(g["log_price"], bins=40, alpha=0.5, label=c)
+  for collection_name, collection_sales in sales.groupby("collection"):
+      plt.hist(collection_sales["log_price"], bins=40, alpha=0.5, label=collection_name)
   plt.xlabel("log price (Gram)"); plt.legend(); plt.show()
 
 modules:

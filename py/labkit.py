@@ -3,7 +3,7 @@
     param(name, default, lo, hi, step)  a number you control with a slider
     choose(name, default, options)       a value you pick from a dropdown
     simulate_market(...)                 a fake market where you know the true price
-    repeat(trial, n)                     run a random experiment many times
+    repeat(trial, times)                 run a random experiment many times
     walk_forward(pricer, sales)          test a pricing algorithm on days it hasn't seen
     score(preds)                         error, coverage and width of those predictions
 
@@ -37,34 +37,34 @@ def param(name, default, lo, hi, step=None, label=None):
         step = 1 if all(float(x).is_integer() for x in (default, lo, hi)) else (hi - lo) / 100
     is_int = float(step).is_integer() and float(default).is_integer() and float(lo).is_integer()
     _register(dict(kind="range", name=name, default=default, lo=lo, hi=hi, step=step, label=label or name))
-    v = _values.get(name, default)
-    v = min(max(float(v), lo), hi)
-    return int(round(v)) if is_int else v
+    value = _values.get(name, default)
+    value = min(max(float(value), lo), hi)
+    return int(round(value)) if is_int else value
 
 
 def choose(name, default, options, label=None):
     """A value picked from a dropdown of `options`."""
     options = list(options)
     _register(dict(kind="choice", name=name, default=default, options=[str(o) for o in options], label=label or name))
-    v = _values.get(name, str(default))
-    for o in options:
-        if str(o) == str(v):
-            return o
+    picked = _values.get(name, str(default))
+    for option in options:
+        if str(option) == str(picked):
+            return option
     return default
 
 
-def repeat(trial, n=500, seed=0):
-    """Run `trial(rng)` n times with independent random numbers and collect the results.
+def repeat(trial, times=500, seed=0):
+    """Run `trial(random_generator)` `times` times, with fresh random numbers each time, and collect the results.
 
     If trial returns a number you get a numpy array; if it returns a dict you get a DataFrame
     with one row per run. This is how you find out what an algorithm does *on average* and
     how much it varies, instead of trusting one lucky run.
     """
-    rng = np.random.default_rng(seed)
-    out = [trial(rng) for _ in range(int(n))]
-    if out and isinstance(out[0], dict):
-        return pd.DataFrame(out)
-    return np.asarray(out)
+    random_generator = np.random.default_rng(seed)
+    results = [trial(random_generator) for _ in range(int(times))]
+    if results and isinstance(results[0], dict):
+        return pd.DataFrame(results)
+    return np.asarray(results)
 
 
 def simulate_market(days=60, sales_per_day=20, vol=0.03, drift=0.0, noise=0.25, tails=0,
@@ -81,43 +81,47 @@ def simulate_market(days=60, sales_per_day=20, vol=0.03, drift=0.0, noise=0.25, 
       day, ts, model, price (what you see), true_price (what you're trying to learn), true_log.
     The daily index is in `.attrs["index"]` and the model premiums in `.attrs["model_effect"]`.
     """
-    rng = np.random.default_rng(seed)
-    steps = rng.normal(drift, vol, days)
-    steps[0] = 0.0
+    random_generator = np.random.default_rng(seed)
+    # The market level: a random walk. Each day it moves by a random step.
+    daily_steps = random_generator.normal(drift, vol, days)
+    daily_steps[0] = 0.0
     if shock_day is not None and 0 <= shock_day < days:
-        steps[shock_day] += shock
-    index = np.cumsum(steps)
-    w = 1.0 / np.arange(1, n_models + 1) ** 0.8
-    w /= w.sum()
-    effect = rng.normal(0, model_sd, n_models) - 0.3 * np.log(w / w.mean()) * (model_sd > 0)
-    effect -= np.average(effect, weights=w)
-    names = [f"Model {chr(65 + i % 26)}{i // 26 or ''}" for i in range(n_models)]
-    rows = []
-    for d in range(days):
-        n = rng.poisson(sales_per_day)
-        if n == 0:
+        daily_steps[shock_day] += shock
+    market_level = np.cumsum(daily_steps)
+    # Popularity of each model: the first is most common, later ones rarer.
+    popularity = 1.0 / np.arange(1, n_models + 1) ** 0.8
+    popularity /= popularity.sum()
+    # Each model's premium: random, plus extra for rarer models.
+    premium = random_generator.normal(0, model_sd, n_models) - 0.3 * np.log(popularity / popularity.mean()) * (model_sd > 0)
+    premium -= np.average(premium, weights=popularity)
+    model_names = [f"Model {chr(65 + i % 26)}{i // 26 or ''}" for i in range(n_models)]
+    daily_tables = []
+    for day in range(days):
+        n_sales_today = random_generator.poisson(sales_per_day)
+        if n_sales_today == 0:
             continue
-        m = rng.choice(n_models, n, p=w)
-        true_log = math.log(base) + index[d] + effect[m]
+        which_model = random_generator.choice(n_models, n_sales_today, p=popularity)
+        true_log = math.log(base) + market_level[day] + premium[which_model]
         if tails and tails > 0:
-            e = rng.standard_t(tails, n) * noise * (math.sqrt((tails - 2) / tails) if tails > 2 else 0.5)
+            scale = math.sqrt((tails - 2) / tails) if tails > 2 else 0.5
+            sale_noise = random_generator.standard_t(tails, n_sales_today) * noise * scale
         else:
-            e = rng.normal(0, noise, n)
-        secs = np.sort(rng.uniform(0, 86400, n))
-        rows.append(pd.DataFrame({
-            "day": d,
-            "ts": pd.Timestamp("2026-01-01") + pd.to_timedelta(d * 86400 + secs, unit="s"),
-            "model": np.array(names)[m],
-            "price": np.round(np.exp(true_log + e), 2),
+            sale_noise = random_generator.normal(0, noise, n_sales_today)
+        seconds_into_day = np.sort(random_generator.uniform(0, 86400, n_sales_today))
+        daily_tables.append(pd.DataFrame({
+            "day": day,
+            "ts": pd.Timestamp("2026-01-01") + pd.to_timedelta(day * 86400 + seconds_into_day, unit="s"),
+            "model": np.array(model_names)[which_model],
+            "price": np.round(np.exp(true_log + sale_noise), 2),
             "true_price": np.exp(true_log),
             "true_log": true_log,
         }))
-    cols = ["day", "ts", "model", "price", "true_price", "true_log"]
-    df = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=cols)
-    df.attrs["index"] = index
-    df.attrs["model_effect"] = dict(zip(names, effect))
-    df.attrs["noise"] = noise
-    return df
+    columns = ["day", "ts", "model", "price", "true_price", "true_log"]
+    market = pd.concat(daily_tables, ignore_index=True) if daily_tables else pd.DataFrame(columns=columns)
+    market.attrs["index"] = market_level
+    market.attrs["model_effect"] = dict(zip(model_names, premium))
+    market.attrs["noise"] = noise
+    return market
 
 
 def walk_forward(pricer, sales, start_day=10, level=0.9, day_col="day"):
@@ -131,30 +135,30 @@ def walk_forward(pricer, sales, start_day=10, level=0.9, day_col="day"):
 
     Returns one row per predicted sale: day, model, price, point, lo, hi (and true_price if known).
     """
-    hidden = [c for c in ("price", "price_gram", "true_price", "true_log") if c in sales.columns]
-    out = []
-    for d in sorted(sales[day_col].unique()):
-        if d < start_day:
+    hidden_columns = [col for col in ("price", "price_gram", "true_price", "true_log") if col in sales.columns]
+    daily_results = []
+    for day in sorted(sales[day_col].unique()):
+        if day < start_day:
             continue
-        hist = sales[sales[day_col] < d]
-        today = sales[sales[day_col] == d]
-        if len(hist) == 0 or len(today) == 0:
+        history = sales[sales[day_col] < day]       # everything before today
+        today = sales[sales[day_col] == day]
+        if len(history) == 0 or len(today) == 0:
             continue
-        point, lo, hi = pricer(hist, today.drop(columns=hidden))
-        n = len(today)
-        res = pd.DataFrame({
-            "day": d,
-            "point": np.broadcast_to(np.asarray(point, float), n),
-            "lo": np.broadcast_to(np.asarray(lo, float), n),
-            "hi": np.broadcast_to(np.asarray(hi, float), n),
+        point, lo, hi = pricer(history, today.drop(columns=hidden_columns))
+        n_today = len(today)
+        result = pd.DataFrame({
+            "day": day,
+            "point": np.broadcast_to(np.asarray(point, float), n_today),
+            "lo": np.broadcast_to(np.asarray(lo, float), n_today),
+            "hi": np.broadcast_to(np.asarray(hi, float), n_today),
         }, index=today.index)
-        for c in ("model", "price", "price_gram", "true_price"):
-            if c in today.columns:
-                res[c] = today[c].to_numpy()
-        out.append(res)
-    if not out:
+        for col in ("model", "price", "price_gram", "true_price"):
+            if col in today.columns:
+                result[col] = today[col].to_numpy()
+        daily_results.append(result)
+    if not daily_results:
         raise ValueError("walk_forward: no days to predict. Is start_day past the end of the data?")
-    return pd.concat(out)
+    return pd.concat(daily_results)
 
 
 def score(preds, level=0.9):
@@ -166,22 +170,22 @@ def score(preds, level=0.9):
     coverage   share of sales inside lo..hi (aim for `level`)
     width      typical interval width, as a ratio hi/lo
     """
-    price = preds["price"] if "price" in preds else preds["price_gram"]
-    lp, lpt = np.log(price), np.log(preds["point"])
-    out = {
+    actual_price = preds["price"] if "price" in preds else preds["price_gram"]
+    log_actual, log_predicted = np.log(actual_price), np.log(preds["point"])
+    result = {
         "n": int(len(preds)),
-        "log_mae": float(np.mean(np.abs(lp - lpt))),
-        "coverage": float(np.mean((price >= preds["lo"]) & (price <= preds["hi"]))),
+        "log_mae": float(np.mean(np.abs(log_actual - log_predicted))),
+        "coverage": float(np.mean((actual_price >= preds["lo"]) & (actual_price <= preds["hi"]))),
         "width": float(np.exp(np.median(np.log(preds["hi"] / preds["lo"])))),
     }
     if "true_price" in preds:
-        out["true_mae"] = float(np.mean(np.abs(np.log(preds["true_price"]) - lpt)))
-    return out
+        result["true_mae"] = float(np.mean(np.abs(np.log(preds["true_price"]) - log_predicted)))
+    return result
 
 
 def scoreboard(pricers, sales, start_day=10, level=0.9):
     """Run walk_forward + score for several pricers ({name: function}) and return a table."""
-    rows = {name: score(walk_forward(f, sales, start_day, level), level) for name, f in pricers.items()}
+    rows = {name: score(walk_forward(pricer, sales, start_day, level), level) for name, pricer in pricers.items()}
     table = pd.DataFrame(rows).T.round(3)
     table["n"] = table["n"].astype(int)
     return table

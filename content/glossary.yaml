@@ -636,7 +636,7 @@ choose:
   text: "`choose(name, default, options)` gives you one of `options`, picked from a **dropdown** beside the output. Changing it reruns the code."
 repeat:
   kind: function
-  text: "`repeat(trial, n)` runs the function `trial(rng)` **n times**, each with fresh random numbers from `rng`, and collects the results: an array if `trial` returns a number, a DataFrame (one row per run) if it returns a dict. Running an experiment many times shows what an algorithm does on average and how much it varies."
+  text: "`repeat(trial, times)` runs the function `trial(random_generator)` **that many times**, each with fresh random numbers from `random_generator`, and collects the results: an array if `trial` returns a number, a DataFrame (one row per run) if it returns a dict. Running an experiment many times shows what an algorithm does on average and how much it varies."
 simulate_market:
   kind: function
   text: "`simulate_market(days, sales_per_day, vol, drift, noise, ...)` makes **a fake collection where you know the true price** of every sale. Returns a DataFrame with `day`, `ts`, `model`, `price` (what you'd see) and `true_price` (what you're trying to learn). Use it to test whether an algorithm recovers the truth before trusting it on real data."

@@ -8,35 +8,35 @@ predict: >-
 code: |
   drift = param("price drift per day", 0.01, -0.03, 0.03, 0.002)
   window = param("calibration window (days)", 14, 3, 25)
-  mode = choose("method", "fit once", ["fit once", "refit daily"])
+  method = choose("method", "fit once", ["fit once", "refit daily"])
   level = 0.9
 
-  mk = simulate_market(days=90, sales_per_day=25, vol=0.0, drift=drift, noise=0.25,
+  market = simulate_market(days=90, sales_per_day=25, vol=0.0, drift=drift, noise=0.25,
                        n_models=1, model_sd=0, seed=3)
-  y = np.log(mk.price)
+  log_price = np.log(market.price)
 
-  def interval(train_y, cal_y):
-      center = np.median(train_y)                      # the "model"
-      scores = np.sort(np.abs(cal_y - center))
-      k = min(int(np.ceil((len(scores) + 1) * level)), len(scores))
-      return center, scores[k - 1]
+  def make_interval(train_log_prices, calibration_log_prices):
+      center = np.median(train_log_prices)                      # the "model"
+      calibration_errors = np.sort(np.abs(calibration_log_prices - center))
+      rank_k = min(int(np.ceil((len(calibration_errors) + 1) * level)), len(calibration_errors))
+      return center, calibration_errors[rank_k - 1]
 
-  inside = []
-  for d in range(30, 90):
-      if mode == "fit once":
-          tr = mk.day < 30 - window
-          cal = (mk.day >= 30 - window) & (mk.day < 30)
+  daily_rows = []
+  for day in range(30, 90):
+      if method == "fit once":
+          train_rows = market.day < 30 - window
+          calibration_rows = (market.day >= 30 - window) & (market.day < 30)
       else:
-          tr = (mk.day >= d - 2 * window) & (mk.day < d - window)
-          cal = (mk.day >= d - window) & (mk.day < d)
-      c, q = interval(y[tr], y[cal])
-      today = mk.day == d
-      inside.append(pd.DataFrame({"day": d, "inside": np.abs(y[today] - c) <= q}))
-  cov = pd.concat(inside).groupby("day").inside.mean()
+          train_rows = (market.day >= day - 2 * window) & (market.day < day - window)
+          calibration_rows = (market.day >= day - window) & (market.day < day)
+      center, half_width = make_interval(log_price[train_rows], log_price[calibration_rows])
+      today_rows = market.day == day
+      daily_rows.append(pd.DataFrame({"day": day, "inside": np.abs(log_price[today_rows] - center) <= half_width}))
+  daily_coverage = pd.concat(daily_rows).groupby("day").inside.mean()
 
-  print(f"overall coverage, days 30–89: {cov.mean():.1%} (target {level:.0%})")
-  print(f"last 10 days: {cov.tail(10).mean():.1%}")
-  cov.rolling(5, min_periods=1).mean().plot(label="coverage (5-day avg)")
+  print(f"overall coverage, days 30–89: {daily_coverage.mean():.1%} (target {level:.0%})")
+  print(f"last 10 days: {daily_coverage.tail(10).mean():.1%}")
+  daily_coverage.rolling(5, min_periods=1).mean().plot(label="coverage (5-day avg)")
   plt.axhline(level, color="k", ls="--", label="target")
   plt.ylim(0, 1.05)
   plt.xlabel("day")
@@ -50,6 +50,6 @@ try:
   - >-
     With refit daily, try a window of 3 days, then 25. Short windows track drift but are noisier; long ones lag. Where is the sweet spot for 1%/day?
   - >-
-    The refit still lags a little: its center is always `window` days old. Can you change `interval` to fix that?
+    The refit still lags a little: its center is always `window` days old. Can you change `make_interval` to fix that?
 notice: |
   Conformal's guarantee needs exchangeability: tomorrow's sales must look like the calibration sales. Drift breaks it, and the miss grows with how stale the fit is. Refitting on a recent window trades a little noise for much less bias. In a market with hype cycles, *always* grade intervals on later days, never on the days you calibrated on.

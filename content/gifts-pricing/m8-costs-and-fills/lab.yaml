@@ -4,58 +4,65 @@ intro: |
 predict: "Naive average return per trade is about +75%. Guess the realistic average with hourly polling, and the share of your fills that are lemons."
 starter: |
   from sklearn.linear_model import Ridge
-  c, H = "Lantern Cat", 2
-  g = sales[sales.collection == c].copy(); L = listings[listings.collection == c].copy()
-  t0 = g.ts.min().normalize()
-  g["day"] = (g.ts - t0).dt.days; L["day"] = (L.listed_at - t0).dt.days
-  y = np.log(g.price_gram).to_numpy()
-  feat = lambda df: pd.concat([pd.get_dummies(df[["model", "backdrop", "symbol"]], dtype=float),
-                               (df.mint < 100).astype(float).rename("m100"),
-                               ((df.mint >= 100) & (df.mint < 1000)).astype(float).rename("m1000")], axis=1)
-  A = feat(pd.concat([g, L])).to_numpy(); Xs, Xl = A[:len(g)], A[len(g):]
-  gram = g.groupby("day").gram_usd.first()
-  lemons = set(truth["lemon_listing_ids"]) if truth else set()
+  collection_name, hold_days = "Lantern Cat", 2
+  collection_sales = sales[sales.collection == collection_name].copy()
+  collection_listings = listings[listings.collection == collection_name].copy()
+  start_date = collection_sales.ts.min().normalize()
+  collection_sales["day"] = (collection_sales.ts - start_date).dt.days
+  collection_listings["day"] = (collection_listings.listed_at - start_date).dt.days
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  make_features = lambda table: pd.concat([pd.get_dummies(table[["model", "backdrop", "symbol"]], dtype=float),
+                               (table.mint < 100).astype(float).rename("m100"),
+                               ((table.mint >= 100) & (table.mint < 1000)).astype(float).rename("m1000")], axis=1)
+  all_features = make_features(pd.concat([collection_sales, collection_listings])).to_numpy()
+  sales_features = all_features[:len(collection_sales)]
+  listing_features = all_features[len(collection_sales):]
+  gram_usd_by_day = collection_sales.groupby("day").gram_usd.first()
+  lemon_ids = set(truth["lemon_listing_ids"]) if truth else set()
 
   def backtest(realistic, poll_minutes, seed=0):
-      rng = np.random.default_rng(seed)
-      out = []
-      for d in sorted(L.day.unique()):
-          if d + H > g.day.max():
+      random_generator = np.random.default_rng(seed)
+      trade_rows = []
+      for day in sorted(collection_listings.day.unique()):
+          if day + hold_days > collection_sales.day.max():
               continue
-          fit, cal = ((g.day >= d - 16) & (g.day < d - 2)).to_numpy(), ((g.day >= d - 2) & (g.day < d)).to_numpy()
-          m = Ridge(alpha=3).fit(Xs[fit], y[fit])
-          r = y[cal] - m.predict(Xs[cal]); level = np.median(r)
-          s = np.sort(np.abs(r - level)); q = s[min(len(s), int(np.ceil((len(s) + 1) * 0.9))) - 1]
-          today = (L.day == d).to_numpy()
-          base = m.predict(Xl[today])
-          flag = np.log(L.list_price_gram.to_numpy()[today]) < base + level - q
-          future = (g.day == d + H).to_numpy()
-          resale_resid = y[future] - m.predict(Xs[future])      # what items actually fetched on day d+H vs this model
-          for (_, row), b in zip(L[today][flag].iterrows(), base[flag]):
-              lemon = row.listing_id in lemons
+          fit_window = ((collection_sales.day >= day - 16) & (collection_sales.day < day - 2)).to_numpy()
+          calibration_window = ((collection_sales.day >= day - 2) & (collection_sales.day < day)).to_numpy()
+          model = Ridge(alpha=3).fit(sales_features[fit_window], log_price[fit_window])
+          calibration_errors = log_price[calibration_window] - model.predict(sales_features[calibration_window])
+          level_shift = np.median(calibration_errors)
+          sorted_errors = np.sort(np.abs(calibration_errors - level_shift))
+          interval_half_width = sorted_errors[min(len(sorted_errors), int(np.ceil((len(sorted_errors) + 1) * 0.9))) - 1]
+          listed_today = (collection_listings.day == day).to_numpy()
+          predicted_log_price = model.predict(listing_features[listed_today])
+          is_flagged = np.log(collection_listings.list_price_gram.to_numpy()[listed_today]) < predicted_log_price + level_shift - interval_half_width
+          resale_day = (collection_sales.day == day + hold_days).to_numpy()
+          resale_errors = log_price[resale_day] - model.predict(sales_features[resale_day])      # what items actually fetched on day + hold_days vs this model
+          for (_, row), predicted in zip(collection_listings[listed_today][is_flagged].iterrows(), predicted_log_price[is_flagged]):
+              is_lemon = row.listing_id in lemon_ids
               if not realistic:
-                  out.append(dict(filled=True, lemon=lemon, ret=np.exp(b + level) / row.list_price_gram - 1))
+                  trade_rows.append(dict(filled=True, lemon=is_lemon, ret=np.exp(predicted + level_shift) / row.list_price_gram - 1))
                   continue
-              delay = pd.Timedelta(minutes=rng.uniform(0, poll_minutes))
-              gone = pd.notna(row.sold_at) and (row.sold_at - row.listed_at) < delay
-              if None:        # TODO: if the listing was gone before you saw it, record a miss and continue
+              our_delay = pd.Timedelta(minutes=random_generator.uniform(0, poll_minutes))
+              already_sold = pd.notna(row.sold_at) and (row.sold_at - row.listed_at) < our_delay
+              if None:        # TODO: if the listing was already_sold before you saw it, record a miss and continue
                   pass
-              sell = None     # TODO: exp(b + random resale_resid - 0.5 if lemon) times (1 - FEE)
-              fx = gram[d + H] / gram[d]
-              if sell is None:
+              sell_price = None     # TODO: exp(predicted + random resale_errors - 0.5 if is_lemon) times (1 - FEE)
+              gram_usd_change = gram_usd_by_day[day + hold_days] / gram_usd_by_day[day]
+              if sell_price is None:
                   return None
-              out.append(dict(filled=True, lemon=lemon, ret=sell * fx / row.list_price_gram - 1))
-      return pd.DataFrame(out)
+              trade_rows.append(dict(filled=True, lemon=is_lemon, ret=sell_price * gram_usd_change / row.list_price_gram - 1))
+      return pd.DataFrame(trade_rows)
 
   results = {}
-  for name, kw in [("naive", dict(realistic=False, poll_minutes=0)),
+  for name, settings in [("naive", dict(realistic=False, poll_minutes=0)),
                    ("hourly", dict(realistic=True, poll_minutes=60)),
                    ("5-min", dict(realistic=True, poll_minutes=5))]:
-      t = backtest(**kw)
-      if t is None:
+      trade_log = backtest(**settings)
+      if trade_log is None:
           break
-      f = t[t.filled]
-      results[name] = dict(flags=len(t), fill_rate=t.filled.mean(), mean_ret=f.ret.mean(), lemon_share=f.lemon.mean())
+      filled_trades = trade_log[trade_log.filled]
+      results[name] = dict(flags=len(trade_log), fill_rate=trade_log.filled.mean(), mean_ret=filled_trades.ret.mean(), lemon_share=filled_trades.lemon.mean())
   print(pd.DataFrame(results).T.round(3))
 check: |
   check(len(results) == 3, "all three backtests ran")
@@ -66,53 +73,60 @@ check: |
           check(results["hourly"]["lemon_share"] > results["naive"]["lemon_share"], "slow fills are more often lemons (adverse selection)")
 solution: |
   from sklearn.linear_model import Ridge
-  c, H = "Lantern Cat", 2
-  g = sales[sales.collection == c].copy(); L = listings[listings.collection == c].copy()
-  t0 = g.ts.min().normalize()
-  g["day"] = (g.ts - t0).dt.days; L["day"] = (L.listed_at - t0).dt.days
-  y = np.log(g.price_gram).to_numpy()
-  feat = lambda df: pd.concat([pd.get_dummies(df[["model", "backdrop", "symbol"]], dtype=float),
-                               (df.mint < 100).astype(float).rename("m100"),
-                               ((df.mint >= 100) & (df.mint < 1000)).astype(float).rename("m1000")], axis=1)
-  A = feat(pd.concat([g, L])).to_numpy(); Xs, Xl = A[:len(g)], A[len(g):]
-  gram = g.groupby("day").gram_usd.first()
-  lemons = set(truth["lemon_listing_ids"]) if truth else set()
+  collection_name, hold_days = "Lantern Cat", 2
+  collection_sales = sales[sales.collection == collection_name].copy()
+  collection_listings = listings[listings.collection == collection_name].copy()
+  start_date = collection_sales.ts.min().normalize()
+  collection_sales["day"] = (collection_sales.ts - start_date).dt.days
+  collection_listings["day"] = (collection_listings.listed_at - start_date).dt.days
+  log_price = np.log(collection_sales.price_gram).to_numpy()
+  make_features = lambda table: pd.concat([pd.get_dummies(table[["model", "backdrop", "symbol"]], dtype=float),
+                               (table.mint < 100).astype(float).rename("m100"),
+                               ((table.mint >= 100) & (table.mint < 1000)).astype(float).rename("m1000")], axis=1)
+  all_features = make_features(pd.concat([collection_sales, collection_listings])).to_numpy()
+  sales_features = all_features[:len(collection_sales)]
+  listing_features = all_features[len(collection_sales):]
+  gram_usd_by_day = collection_sales.groupby("day").gram_usd.first()
+  lemon_ids = set(truth["lemon_listing_ids"]) if truth else set()
   def backtest(realistic, poll_minutes, seed=0):
-      rng = np.random.default_rng(seed)
-      out = []
-      for d in sorted(L.day.unique()):
-          if d + H > g.day.max():
+      random_generator = np.random.default_rng(seed)
+      trade_rows = []
+      for day in sorted(collection_listings.day.unique()):
+          if day + hold_days > collection_sales.day.max():
               continue
-          fit, cal = ((g.day >= d - 16) & (g.day < d - 2)).to_numpy(), ((g.day >= d - 2) & (g.day < d)).to_numpy()
-          m = Ridge(alpha=3).fit(Xs[fit], y[fit])
-          r = y[cal] - m.predict(Xs[cal]); level = np.median(r)
-          s = np.sort(np.abs(r - level)); q = s[min(len(s), int(np.ceil((len(s) + 1) * 0.9))) - 1]
-          today = (L.day == d).to_numpy()
-          base = m.predict(Xl[today])
-          flag = np.log(L.list_price_gram.to_numpy()[today]) < base + level - q
-          future = (g.day == d + H).to_numpy()
-          resale_resid = y[future] - m.predict(Xs[future])
-          for (_, row), b in zip(L[today][flag].iterrows(), base[flag]):
-              lemon = row.listing_id in lemons
+          fit_window = ((collection_sales.day >= day - 16) & (collection_sales.day < day - 2)).to_numpy()
+          calibration_window = ((collection_sales.day >= day - 2) & (collection_sales.day < day)).to_numpy()
+          model = Ridge(alpha=3).fit(sales_features[fit_window], log_price[fit_window])
+          calibration_errors = log_price[calibration_window] - model.predict(sales_features[calibration_window])
+          level_shift = np.median(calibration_errors)
+          sorted_errors = np.sort(np.abs(calibration_errors - level_shift))
+          interval_half_width = sorted_errors[min(len(sorted_errors), int(np.ceil((len(sorted_errors) + 1) * 0.9))) - 1]
+          listed_today = (collection_listings.day == day).to_numpy()
+          predicted_log_price = model.predict(listing_features[listed_today])
+          is_flagged = np.log(collection_listings.list_price_gram.to_numpy()[listed_today]) < predicted_log_price + level_shift - interval_half_width
+          resale_day = (collection_sales.day == day + hold_days).to_numpy()
+          resale_errors = log_price[resale_day] - model.predict(sales_features[resale_day])
+          for (_, row), predicted in zip(collection_listings[listed_today][is_flagged].iterrows(), predicted_log_price[is_flagged]):
+              is_lemon = row.listing_id in lemon_ids
               if not realistic:
-                  out.append(dict(filled=True, lemon=lemon, ret=np.exp(b + level) / row.list_price_gram - 1))
+                  trade_rows.append(dict(filled=True, lemon=is_lemon, ret=np.exp(predicted + level_shift) / row.list_price_gram - 1))
                   continue
-              delay = pd.Timedelta(minutes=rng.uniform(0, poll_minutes))
-              gone = pd.notna(row.sold_at) and (row.sold_at - row.listed_at) < delay
-              if gone:
-                  out.append(dict(filled=False, lemon=lemon, ret=np.nan))
+              our_delay = pd.Timedelta(minutes=random_generator.uniform(0, poll_minutes))
+              already_sold = pd.notna(row.sold_at) and (row.sold_at - row.listed_at) < our_delay
+              if already_sold:
+                  trade_rows.append(dict(filled=False, lemon=is_lemon, ret=np.nan))
                   continue
-              sell = np.exp(b + rng.choice(resale_resid) - 0.5 * lemon) * (1 - FEE)
-              fx = gram[d + H] / gram[d]
-              out.append(dict(filled=True, lemon=lemon, ret=sell * fx / row.list_price_gram - 1))
-      return pd.DataFrame(out)
+              sell_price = np.exp(predicted + random_generator.choice(resale_errors) - 0.5 * is_lemon) * (1 - FEE)
+              gram_usd_change = gram_usd_by_day[day + hold_days] / gram_usd_by_day[day]
+              trade_rows.append(dict(filled=True, lemon=is_lemon, ret=sell_price * gram_usd_change / row.list_price_gram - 1))
+      return pd.DataFrame(trade_rows)
   results = {}
-  for name, kw in [("naive", dict(realistic=False, poll_minutes=0)),
+  for name, settings in [("naive", dict(realistic=False, poll_minutes=0)),
                    ("hourly", dict(realistic=True, poll_minutes=60)),
                    ("5-min", dict(realistic=True, poll_minutes=5))]:
-      t = backtest(**kw)
-      f = t[t.filled]
-      results[name] = dict(flags=len(t), fill_rate=t.filled.mean(), mean_ret=f.ret.mean(), lemon_share=f.lemon.mean())
+      trade_log = backtest(**settings)
+      filled_trades = trade_log[trade_log.filled]
+      results[name] = dict(flags=len(trade_log), fill_rate=trade_log.filled.mean(), mean_ret=filled_trades.ret.mean(), lemon_share=filled_trades.lemon.mean())
   print(pd.DataFrame(results).T.round(3))
 debrief: |
   Each layer of realism takes a bite, and the biggest one is selection: with hourly polling, most of what you actually buy are lemons. The sample market still leaves a positive edge after all of this, because it was built with generous mispricings. **Don't read that as a forecast for the real market.** On your data, run the same three rows; if "hourly" is near zero or negative, the strategy as specified doesn't exist for you, and that's a result worth knowing before risking money.
