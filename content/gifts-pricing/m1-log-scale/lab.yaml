@@ -49,3 +49,26 @@ debrief: |
   The raw histogram is a wall with a long right tail; the log histogram is much closer to a bell. The log-normal formula $e^{\mu + \sigma^2/2}$ lands within a couple of percent of the raw mean, so the model is useful.
 
   But $e^{\text{mean log}}$ sits about 10% *below* the median. That's the log histogram telling you it isn't perfectly symmetric: this collection is a mix of a few very common models (cheap, many sales) and many rarer ones, so the log scale has a lump on the left. "Log-normal" is a first approximation for a whole collection. Within one attribute combination it fits much better, which is exactly why Module 3 models attributes. Look for the same lumps in your own data.
+walkthrough:
+  - lines: 4
+    text: |
+      **Pick the prices.** `sales.loc[rows, "price_gram"]` picks the rows where the condition is True and only the `price_gram` column, in one go. It's the same as `sales[sales.collection == collection_name].price_gram`, written another way that you'll see often. `log_price` is the log of every price.
+  - lines: 7
+    text: |
+      **Two histograms side by side.** `plt.subplots(1, 2)` makes one figure with two charts: `axes[0]` on the left, `axes[1]` on the right. On these, you call `axes[0].hist(...)` and `axes[0].set_title(...)` instead of `plt.hist` and `plt.title`. Left is raw prices, right is log prices. Compare their shapes.
+  - lines: 5
+    text: |
+      **Four summaries, two of them TODOs.**
+
+      - `geometric_mean`: the average of the log prices, turned back into Gram with `np.exp`.
+      - `lognormal_mean`: the formula e^(μ + σ²/2), where μ is the mean of the log prices and σ their standard deviation (`.std()`). `** 2` squares a number.
+    hint: |
+      ```python
+      geometric_mean = np.exp(log_price.mean())
+      lognormal_mean = np.exp(log_price.mean() + log_price.std() ** 2 / 2)
+      ```
+  - lines: 3
+    text: |
+      **Print them in a column.** The loop walks a list of (label, value) pairs and unpacks each (lesson 0.6). In the f-string, `{label:>16}` prints the label right-aligned in 16 characters, so the colons line up.
+
+      Which ones agree? The mean and the log-normal formula should be close to each other. The median and the geometric mean are both lower: they describe a typical sale. Those two would match exactly if log prices made a perfect bell curve; real collections mix many models, so they're only roughly close.

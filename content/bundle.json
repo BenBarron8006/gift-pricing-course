@@ -966,7 +966,31 @@
     "starter": "collection_name = \"Lantern Cat\"\ncollection_listings = listings[listings.collection == collection_name]\ncollection_sales = sales[sales.collection == collection_name]\n\n# A snapshot moment near the end of the data\nsnapshot_time = collection_listings.listed_at.max() - pd.Timedelta(days=3)\nweek_listings = collection_listings[(collection_listings.listed_at > snapshot_time - pd.Timedelta(days=7)) & (collection_listings.listed_at <= snapshot_time)]\n\n# TODO: live_listings at snapshot_time = listed at or before snapshot_time, and not yet sold at snapshot_time\n#   (sold_at is NaT if it never sold; NaT > snapshot_time is False, so handle it with .isna())\nlive_listings = None\n\nmedian_all_listings = week_listings.list_price_gram.median()\nmedian_live = None      # TODO: median list price of `live_listings`\nmedian_sales = collection_sales[(collection_sales.ts > snapshot_time - pd.Timedelta(days=7)) & (collection_sales.ts <= snapshot_time)].price_gram.median()\n\nprint(\"median, all listings that week:\", median_all_listings)\nprint(\"median, live snapshot at T:    \", median_live)\nprint(\"median, sales that week:       \", median_sales)\nif median_live is not None:\n    print(\"snapshot / all listings ratio:\", round(median_live / median_all_listings, 3))\n",
     "check": "_L = listings[listings.collection == \"Lantern Cat\"]\n_T = _L.listed_at.max() - pd.Timedelta(days=3)\n_live = _L[(_L.listed_at <= _T) & (_L.sold_at.isna() | (_L.sold_at > _T))]\ncheck(live_listings is not None and len(live_listings) == len(_live), \"live has exactly the listings open at T\")\ncheck(median_live is not None and abs(median_live - _live.list_price_gram.median()) < 1e-9, \"med_live is their median ask\")\ncheck(median_live is not None and median_live > median_all_listings, \"the snapshot median is above the all-listings median (survivorship)\")\n",
     "solution": "collection_name = \"Lantern Cat\"\ncollection_listings = listings[listings.collection == collection_name]\ncollection_sales = sales[sales.collection == collection_name]\nsnapshot_time = collection_listings.listed_at.max() - pd.Timedelta(days=3)\nweek_listings = collection_listings[(collection_listings.listed_at > snapshot_time - pd.Timedelta(days=7)) & (collection_listings.listed_at <= snapshot_time)]\nlive_listings = collection_listings[(collection_listings.listed_at <= snapshot_time) & (collection_listings.sold_at.isna() | (collection_listings.sold_at > snapshot_time))]\nmedian_all_listings = week_listings.list_price_gram.median()\nmedian_live = live_listings.list_price_gram.median()\nmedian_sales = collection_sales[(collection_sales.ts > snapshot_time - pd.Timedelta(days=7)) & (collection_sales.ts <= snapshot_time)].price_gram.median()\nprint(\"median, all listings that week:\", median_all_listings)\nprint(\"median, live snapshot at T:    \", median_live)\nprint(\"median, sales that week:       \", median_sales)\nprint(\"snapshot / all listings ratio:\", round(median_live / median_all_listings, 3))\n",
-    "debrief": "The snapshot sits well above both. Two effects stack: asks run above clearing prices, and the cheap asks have already sold. A model trained on snapshots would overprice everything, and \"buy below model price\" would then look like a great strategy that's really just buying normal items. On your own data, run this as soon as you have a week of logs.\n"
+    "debrief": "The snapshot sits well above both. Two effects stack: asks run above clearing prices, and the cheap asks have already sold. A model trained on snapshots would overprice everything, and \"buy below model price\" would then look like a great strategy that's really just buying normal items. On your own data, run this as soon as you have a week of logs.\n",
+    "walkthrough": [
+     {
+      "lines": 4,
+      "text": "**Pick one collection.** The same filter as lesson 0.4, done on both tables: Lantern Cat's listings and Lantern Cat's sales.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**Choose a moment to look at the market.** `snapshot_time` is 3 days before the last listing in the data. `pd.Timedelta(days=3)` is pandas' way of writing \"3 days\", so you can add it to or subtract it from a time.\n\n`week_listings` keeps listings created in the 7 days up to that moment. Read the condition in two halves joined by `&` (and): listed after \"a week before the snapshot\", *and* listed at or before the snapshot.\n"
+     },
+     {
+      "lines": 4,
+      "text": "**TODO: what's live at the snapshot.** A listing is on the market at `snapshot_time` if both are true:\n\n1. It was listed at or before `snapshot_time`.\n2. It hadn't sold yet. That's either \"it never sold\" (`sold_at` is blank, which pandas calls NaT, \"not a time\") *or* \"it sold after the snapshot\".\n\n`.isna()` is True where the value is blank. Join the two \"hadn't sold\" options with `|` (or) and put each piece in parentheses, the way the line above does.\n",
+      "hint": "```python\nlive_listings = collection_listings[(collection_listings.listed_at <= snapshot_time) & (collection_listings.sold_at.isna() | (collection_listings.sold_at > snapshot_time))]\n```\n"
+     },
+     {
+      "lines": 4,
+      "text": "**Three medians.** All listings created that week, the live snapshot (your TODO: the same as the line above it, but on `live_listings`), and actual sales in the same week. The sales line uses the same \"within the last 7 days\" filter as step 2, on the `ts` column.\n",
+      "hint": "```python\nmedian_live = live_listings.list_price_gram.median()\n```\n"
+     },
+     {
+      "lines": 5,
+      "text": "**Compare.** `if median_live is not None:` waits for your TODO. `round(x, 3)` rounds to 3 decimals. A ratio above 1 means the snapshot looks more expensive than everything that was listed: the cheap listings sold and left. That's the survivorship bias from the Workbench's listing experiment.\n"
+     }
+    ]
    }
   },
   "m1-log-scale": {
@@ -1045,7 +1069,26 @@
     "starter": "collection_name = \"Lantern Cat\"\nprice = sales.loc[sales.collection == collection_name, \"price_gram\"]\nlog_price = np.log(price)\n\nfig, axes = plt.subplots(1, 2, figsize=(9, 3.4))\naxes[0].hist(price, bins=60)\naxes[0].set_title(\"price (Gram)\")\naxes[1].hist(log_price, bins=60)\naxes[1].set_title(\"log price\")\nplt.show()\n\nmean_price = price.mean()\nmedian_price = price.median()\ngeometric_mean = None        # TODO: e to the mean of the log prices\nlognormal_mean = None  # TODO: e^(mu + sigma^2 / 2), using the mean and std of log_price\n\nfor label, value in [(\"mean\", mean_price), (\"median\", median_price),\n                (\"exp(mean log)\", geometric_mean), (\"exp(mu + s^2/2)\", lognormal_mean)]:\n    print(f\"{label:>16}: {value}\")\n",
     "check": "_y = np.log(sales.loc[sales.collection == \"Lantern Cat\", \"price_gram\"])\ncheck(geometric_mean is not None and abs(geometric_mean - np.exp(_y.mean())) < 1e-6, \"geo_mean = exp(mean log price)\")\ncheck(lognormal_mean is not None and abs(lognormal_mean - np.exp(_y.mean() + _y.std() ** 2 / 2)) < 0.01, \"lognormal_mean uses mu + sigma^2/2\")\ncheck(lognormal_mean is not None and abs(np.log(lognormal_mean / mean_price)) < 0.05, \"the log-normal formula lands within 5% of the raw mean\")\ncheck(mean_price > median_price, \"the mean is above the median (right skew)\")\n",
     "solution": "collection_name = \"Lantern Cat\"\nprice = sales.loc[sales.collection == collection_name, \"price_gram\"]\nlog_price = np.log(price)\nfig, axes = plt.subplots(1, 2, figsize=(9, 3.4))\naxes[0].hist(price, bins=60)\naxes[0].set_title(\"price (Gram)\")\naxes[1].hist(log_price, bins=60)\naxes[1].set_title(\"log price\")\nplt.show()\nmean_price = price.mean()\nmedian_price = price.median()\ngeometric_mean = np.exp(log_price.mean())\nlognormal_mean = np.exp(log_price.mean() + log_price.std() ** 2 / 2)\nfor label, value in [(\"mean\", mean_price), (\"median\", median_price),\n                (\"exp(mean log)\", geometric_mean), (\"exp(mu + s^2/2)\", lognormal_mean)]:\n    print(f\"{label:>16}: {value:.2f}\")\n",
-    "debrief": "The raw histogram is a wall with a long right tail; the log histogram is much closer to a bell. The log-normal formula $e^{\\mu + \\sigma^2/2}$ lands within a couple of percent of the raw mean, so the model is useful.\n\nBut $e^{\\text{mean log}}$ sits about 10% *below* the median. That's the log histogram telling you it isn't perfectly symmetric: this collection is a mix of a few very common models (cheap, many sales) and many rarer ones, so the log scale has a lump on the left. \"Log-normal\" is a first approximation for a whole collection. Within one attribute combination it fits much better, which is exactly why Module 3 models attributes. Look for the same lumps in your own data.\n"
+    "debrief": "The raw histogram is a wall with a long right tail; the log histogram is much closer to a bell. The log-normal formula $e^{\\mu + \\sigma^2/2}$ lands within a couple of percent of the raw mean, so the model is useful.\n\nBut $e^{\\text{mean log}}$ sits about 10% *below* the median. That's the log histogram telling you it isn't perfectly symmetric: this collection is a mix of a few very common models (cheap, many sales) and many rarer ones, so the log scale has a lump on the left. \"Log-normal\" is a first approximation for a whole collection. Within one attribute combination it fits much better, which is exactly why Module 3 models attributes. Look for the same lumps in your own data.\n",
+    "walkthrough": [
+     {
+      "lines": 4,
+      "text": "**Pick the prices.** `sales.loc[rows, \"price_gram\"]` picks the rows where the condition is True and only the `price_gram` column, in one go. It's the same as `sales[sales.collection == collection_name].price_gram`, written another way that you'll see often. `log_price` is the log of every price.\n"
+     },
+     {
+      "lines": 7,
+      "text": "**Two histograms side by side.** `plt.subplots(1, 2)` makes one figure with two charts: `axes[0]` on the left, `axes[1]` on the right. On these, you call `axes[0].hist(...)` and `axes[0].set_title(...)` instead of `plt.hist` and `plt.title`. Left is raw prices, right is log prices. Compare their shapes.\n"
+     },
+     {
+      "lines": 5,
+      "text": "**Four summaries, two of them TODOs.**\n\n- `geometric_mean`: the average of the log prices, turned back into Gram with `np.exp`.\n- `lognormal_mean`: the formula e^(μ + σ²/2), where μ is the mean of the log prices and σ their standard deviation (`.std()`). `** 2` squares a number.\n",
+      "hint": "```python\ngeometric_mean = np.exp(log_price.mean())\nlognormal_mean = np.exp(log_price.mean() + log_price.std() ** 2 / 2)\n```\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Print them in a column.** The loop walks a list of (label, value) pairs and unpacks each (lesson 0.6). In the f-string, `{label:>16}` prints the label right-aligned in 16 characters, so the colons line up.\n\nWhich ones agree? The mean and the log-normal formula should be close to each other. The median and the geometric mean are both lower: they describe a typical sale. Those two would match exactly if log prices made a perfect bell curve; real collections mix many models, so they're only roughly close.\n"
+     }
+    ]
    }
   },
   "m1-spread-and-averages": {
@@ -1126,7 +1169,22 @@
     "starter": "log_price = np.log(sales.loc[sales.collection == \"Velvet Rose\", \"price_gram\"]).to_numpy()\nspread_of_one_sale = log_price.std()\nrandom_generator = np.random.default_rng(0)\n\nsample_sizes = [4, 16, 64, 256]\nobserved_sd = []\nfor sample_size in sample_sizes:\n    # TODO: draw 2000 samples of size sample_size (with replacement) from log_price,\n    #       take the mean of each, and record the sd of those 2000 sample_means\n    sample_means = None\n    observed_sd.append(None)\n\npredicted_sd = [spread_of_one_sale / np.sqrt(sample_size) for sample_size in sample_sizes]\nfor sample_size, observed, predicted in zip(sample_sizes, observed_sd, predicted_sd):\n    print(f\"n={sample_size:4d}  observed sd of mean={observed}  sigma/sqrt(n)={predicted:.4f}\")\n",
     "check": "_ok = all(observed is not None for observed in observed_sd)\ncheck(_ok, \"observed_sd filled for all four n\")\ncheck(_ok and all(abs(observed / predicted - 1) < 0.1 for observed, predicted in zip(observed_sd, predicted_sd)), \"each observed sd is within 10% of sigma/sqrt(n)\")\ncheck(_ok and all(1.6 < observed_sd[i] / observed_sd[i + 1] < 2.4 for i in range(3)), \"quadrupling n roughly halves the spread\")\n",
     "solution": "log_price = np.log(sales.loc[sales.collection == \"Velvet Rose\", \"price_gram\"]).to_numpy()\nspread_of_one_sale = log_price.std()\nrandom_generator = np.random.default_rng(0)\nsample_sizes = [4, 16, 64, 256]\nobserved_sd = []\nfor sample_size in sample_sizes:\n    sample_means = random_generator.choice(log_price, size=(2000, sample_size), replace=True).mean(axis=1)\n    observed_sd.append(sample_means.std())\npredicted_sd = [spread_of_one_sale / np.sqrt(sample_size) for sample_size in sample_sizes]\nfor sample_size, observed, predicted in zip(sample_sizes, observed_sd, predicted_sd):\n    print(f\"n={sample_size:4d}  observed sd of mean={observed:.4f}  sigma/sqrt(n)={predicted:.4f}\")\nplt.hist(random_generator.choice(log_price, size=(2000, 4)).mean(axis=1), bins=50, alpha=.6, label=\"n=4\")\nplt.hist(random_generator.choice(log_price, size=(2000, 64)).mean(axis=1), bins=50, alpha=.6, label=\"n=64\")\nplt.legend()\nplt.title(\"averages of n sales\")\nplt.show()\n",
-    "debrief": "Each 4× in data halves the spread, matching $\\sigma/\\sqrt n$ almost exactly. Notice the n = 4 histogram already looks bell-shaped even though single prices are skewed: that's the CLT.\n"
+    "debrief": "Each 4× in data halves the spread, matching $\\sigma/\\sqrt n$ almost exactly. Notice the n = 4 histogram already looks bell-shaped even though single prices are skewed: that's the CLT.\n",
+    "walkthrough": [
+     {
+      "lines": 4,
+      "text": "**Set up.** Take Velvet Rose's log prices as a plain NumPy array (`.to_numpy()`). `spread_of_one_sale` is how much a single sale wobbles. Then a random-number generator with seed 0.\n"
+     },
+     {
+      "lines": 8,
+      "text": "**TODO, inside a loop.** For each sample size (4, 16, 64, 256), you want to know: if I average that many random sales, how much does the average itself wobble?\n\n1. `random_generator.choice(log_price, size=(2000, sample_size), replace=True)` draws a grid of sales: 2,000 rows, each a sample of `sample_size` sales picked from the real ones (repeats allowed).\n2. `.mean(axis=1)` averages each row, giving 2,000 averages.\n3. `.std()` of those is the wobble. Append it in place of `None`.\n\nRemember the two lines inside the loop are indented by four spaces.\n",
+      "hint": "```python\n    sample_means = random_generator.choice(log_price, size=(2000, sample_size), replace=True).mean(axis=1)\n    observed_sd.append(sample_means.std())\n```\n"
+     },
+     {
+      "lines": 3,
+      "text": "**Compare with the √n rule.** The list comprehension predicts each wobble as σ/√n. The loop walks three lists at once with `zip` and prints them side by side. `{sample_size:4d}` prints a whole number in 4 characters so the columns line up, and `:.4f` is 4 decimals. If you did the TODO right, observed and predicted nearly match: 4× the sales, half the wobble.\n"
+     }
+    ]
    }
   },
   "m1-flip-ev": {
@@ -1186,7 +1244,27 @@
     "starter": "random_generator = np.random.default_rng(1)\nbuy_price, median_resale, resale_spread, n_simulations = 12.0, 14.0, 0.25, 100_000\n\nresale_prices = median_resale * np.exp(resale_spread * random_generator.standard_normal(n_simulations))     # simulated resale prices\nprofit_gram = None      # TODO: what you receive after FEE, minus what you paid\nexpected_profit_gram = None          # TODO: average of profit_gram\nchance_of_loss_gram = None      # TODO: share of simulations with profit_gram < 0\n\n# Gram/USD: 3-day log-returns from the data's daily rate\ngram_usd_by_day = sales.groupby(sales.ts.dt.date)[\"gram_usd\"].first()\nthree_day_log_changes = np.log(gram_usd_by_day).diff(3).dropna().to_numpy()\ngram_usd_change = np.exp(random_generator.choice(three_day_log_changes, n_simulations))                    # (Gram/USD at sale) / (Gram/USD at buy)\n# Dollar profit per $1 of Gram price at the buy: received * gram_usd_change - paid\nprofit_usd = None       # TODO\nchance_of_loss_usd = None       # TODO\n\nprint(\"EV (Gram):\", expected_profit_gram)\nprint(\"P(loss) Gram:\", chance_of_loss_gram, \"  P(loss) USD:\", chance_of_loss_usd)\n",
     "check": "_ok = profit_gram is not None and profit_usd is not None\ncheck(_ok and abs(expected_profit_gram - (0.98 * 14 * np.exp(0.25**2 / 2) - 12)) < 0.05, \"EV matches the formula (about 2.15 Gram)\")\ncheck(_ok and abs(chance_of_loss_gram - 0.296) < 0.01, \"P(loss) in Gram is about 0.30\")\ncheck(_ok and np.allclose(profit_usd, resale_prices * (1 - FEE) * gram_usd_change - buy_price), \"dollar profit = received x fx - paid\")\ncheck(_ok and chance_of_loss_usd > chance_of_loss_gram, \"currency risk raises the loss probability\")\n",
     "solution": "random_generator = np.random.default_rng(1)\nbuy_price, median_resale, resale_spread, n_simulations = 12.0, 14.0, 0.25, 100_000\nresale_prices = median_resale * np.exp(resale_spread * random_generator.standard_normal(n_simulations))\nprofit_gram = resale_prices * (1 - FEE) - buy_price\nexpected_profit_gram = profit_gram.mean()\nchance_of_loss_gram = (profit_gram < 0).mean()\ngram_usd_by_day = sales.groupby(sales.ts.dt.date)[\"gram_usd\"].first()\nthree_day_log_changes = np.log(gram_usd_by_day).diff(3).dropna().to_numpy()\ngram_usd_change = np.exp(random_generator.choice(three_day_log_changes, n_simulations))\nprofit_usd = resale_prices * (1 - FEE) * gram_usd_change - buy_price\nchance_of_loss_usd = (profit_usd < 0).mean()\nprint(\"EV (Gram):\", round(expected_profit_gram, 3))\nprint(\"P(loss) Gram:\", round(chance_of_loss_gram, 3), \"  P(loss) USD:\", round(chance_of_loss_usd, 3))\nplt.hist(profit_gram, bins=80, alpha=.6, label=\"Gram\")\nplt.hist(profit_usd, bins=80, alpha=.6, label=\"USD (per $1/Gram)\")\nplt.axvline(0, color=\"k\")\nplt.legend()\nplt.show()\n",
-    "debrief": "The dollar distribution is wider: Gram/USD adds its own variance (skill 1.3: variances add). In this sample Gram also drifted down, which shifts the dollar results left. On real data, compute `three_day_log_changes` from your own logged Gram/USD.\n"
+    "debrief": "The dollar distribution is wider: Gram/USD adds its own variance (skill 1.3: variances add). In this sample Gram also drifted down, which shifts the dollar results left. On real data, compute `three_day_log_changes` from your own logged Gram/USD.\n",
+    "walkthrough": [
+     {
+      "lines": 3,
+      "text": "**The setup.** One line sets four names (lesson 0.6's unpacking): you buy at 12, the typical resale is 14, resale prices wobble by about 25%, and you'll simulate 100,000 flips.\n"
+     },
+     {
+      "lines": 5,
+      "text": "**Three TODOs: the flip in Gram.** `resale_prices` is 100,000 simulated resale prices, made like lesson 0.3's (`standard_normal` is a bell curve centered on 0 with spread 1, and multiplying by 0.25 sets the spread).\n\nThen: profit is what you receive after the fee minus what you paid; its average; and the share of flips that lose money.\n",
+      "hint": "```python\nprofit_gram = resale_prices * (1 - FEE) - buy_price\nexpected_profit_gram = profit_gram.mean()\nchance_of_loss_gram = (profit_gram < 0).mean()\n```\n"
+     },
+     {
+      "lines": 8,
+      "text": "**Two TODOs: the same flip in dollars.** Gram's dollar price moves while you hold the gift. This block uses the data's real history of the Gram/USD rate:\n\n- `gram_usd_by_day` is one rate per day (`sales.ts.dt.date` turns each timestamp into just its date, and `.first()` keeps each day's first rate).\n- `.diff(3)` on the log rates is the change over 3 days, and `.dropna()` removes the blank first days that have no 3-day-earlier value.\n- `gram_usd_change` picks 100,000 of those real 3-day changes at random: one for each simulated flip.\n\nYour TODOs: dollar profit is (received after fee) × the rate change − paid, then the share below zero.\n",
+      "hint": "```python\nprofit_usd = resale_prices * (1 - FEE) * gram_usd_change - buy_price\nchance_of_loss_usd = (profit_usd < 0).mean()\n```\n"
+     },
+     {
+      "lines": 2,
+      "text": "**Print the results.** Does the dollar view lose money more often or less often than the Gram view? The currency adds its own wobble on top of the gift's.\n"
+     }
+    ]
    }
   },
   "m2-ci-vs-pi": {
@@ -2519,7 +2597,7 @@
     },
     {
      "lines": 16,
-     "text": "**The pictures.** `fig, axes = plt.subplots(1, 2, ...)` makes one figure with two charts side by side: `axes[0]` is the left one and `axes[1]` the right. On these, the commands are `axes[0].hist(...)` and `axes[0].set_title(...)` instead of `plt.hist` and `plt.title`.\n\n**Left:** a histogram of each method's errors, overlaid. Narrower means more accurate.\n\n**Right:** the √n rule. `np.geomspace(2, 400, 14)` picks 14 sample sizes spread evenly on a multiplying scale (2, 3, 4, 6, 10, ... 400). For each one, a list comprehension runs the median 400 times and measures its typical error. `loglog` plots it with both axes on log scales, and the dashed line is what \"error shrinks like 1 over the square root of n\" predicts. The gray line marks your slider's sample size.\n\nThings to try after this step: switch the dropdown to \"heavy tails\" and see which method's errors widen; move the sample size and see the left histogram narrow.\n"
+     "text": "**The pictures.** `fig, axes = plt.subplots(1, 2, ...)` makes one figure with two charts side by side: `axes[0]` is the left one and `axes[1]` the right. On these, the commands are `axes[0].hist(...)` and `axes[0].set_title(...)` instead of `plt.hist` and `plt.title`.\n\n**Left:** a histogram of each method's errors, overlaid. Narrower means more accurate.\n\n**Right:** the √n rule. `np.geomspace(2, 400, 14)` picks 14 sample sizes spread evenly on a multiplying scale (2, 3, 4, 6, 10, ... 400). For each one, a list comprehension runs the median 400 times and measures its typical error. `loglog` plots it with both axes on log scales, and the dashed line is what \"error shrinks like 1 over the square root of n\" predicts. The gray line marks your slider's sample size.\n\nThings to try after this step: switch the dropdown between \"normal\" and \"heavy tails\" and watch the mean's errors widen with heavy tails while the median's barely change; move the sample size and see the left histogram narrow.\n"
     }
    ]
   },

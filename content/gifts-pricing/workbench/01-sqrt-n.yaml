@@ -112,4 +112,4 @@ walkthrough:
 
       **Right:** the √n rule. `np.geomspace(2, 400, 14)` picks 14 sample sizes spread evenly on a multiplying scale (2, 3, 4, 6, 10, ... 400). For each one, a list comprehension runs the median 400 times and measures its typical error. `loglog` plots it with both axes on log scales, and the dashed line is what "error shrinks like 1 over the square root of n" predicts. The gray line marks your slider's sample size.
 
-      Things to try after this step: switch the dropdown to "heavy tails" and see which method's errors widen; move the sample size and see the left histogram narrow.
+      Things to try after this step: switch the dropdown between "normal" and "heavy tails" and watch the mean's errors widen with heavy tails while the median's barely change; move the sample size and see the left histogram narrow.

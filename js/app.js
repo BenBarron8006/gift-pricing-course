@@ -232,6 +232,12 @@ function explainToggle(code) {
 
 // Toggle the step-by-step walkthrough. It always walks the original code its steps were written for.
 function walkToggle(code, { getCode, steps, params, title }) {
+  const apply = (full) => {
+    if (code.value.trim() !== getCode().trim() && code.value.trim() !== full.trim()
+        && !confirm("Replace the code in the editor with your walkthrough version? Your other edits in the editor will be replaced.")) return;
+    code.value = full;
+    code.dispatchEvent(new Event("input"));
+  };
   const btn = $("#walk");
   const view = $("#wtview");
   if (!btn) return;
@@ -240,7 +246,7 @@ function walkToggle(code, { getCode, steps, params, title }) {
     if (on) {
       const src = getCode();
       const edited = code.value.trim() !== src.trim();
-      mountWalkthrough(view, { code: src, steps, params, glossary: C.glossary, ask: tutor.askAbout, title });
+      mountWalkthrough(view, { code: src, steps, params, glossary: C.glossary, ask: tutor.askAbout, title, onApply: apply });
       if (edited && steps?.length) view.insertAdjacentHTML("afterbegin", `<p class="muted small">This walks through the original code. Your edits in the editor are kept.</p>`);
       py.warm();
     }

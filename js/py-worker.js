@@ -166,6 +166,10 @@ def _short(x):
         return f"array of {x.size}"
     if isinstance(x, pd.DataFrame):
         return f"table {x.shape[0]}×{x.shape[1]}"
+    if isinstance(x, pd.Series):
+        return f"column of {len(x)}"
+    if callable(x) and hasattr(x, "__name__"):
+        return "a small lambda function" if x.__name__ == "<lambda>" else f"the function {x.__name__}"
     r = repr(x)
     return r if len(r) < 40 else r[:37] + "..."
 

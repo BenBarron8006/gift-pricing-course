@@ -155,3 +155,7 @@ button.small { padding: .25rem .6rem; }
 .wt-vh { margin: .8rem 0 .3rem; font-size: .95rem; }
 .wt-var { border-top: 1px solid var(--line); padding: .4rem 0; }
 .wt-var pre { margin: .3rem 0 0; font-size: .82rem; max-height: 14rem; overflow: auto; white-space: pre; }
+.wt-editbox { margin: .4rem 0; }
+.wt-editbox p { margin: .2rem 0 .3rem; }
+textarea.code.wt-edit { width: 100%; min-height: 4rem; }
+.small-row { margin: .3rem 0; gap: .4rem; }

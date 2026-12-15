@@ -48,3 +48,35 @@ solution: |
   plt.show()
 debrief: |
   The dollar distribution is wider: Gram/USD adds its own variance (skill 1.3: variances add). In this sample Gram also drifted down, which shifts the dollar results left. On real data, compute `three_day_log_changes` from your own logged Gram/USD.
+walkthrough:
+  - lines: 3
+    text: |
+      **The setup.** One line sets four names (lesson 0.6's unpacking): you buy at 12, the typical resale is 14, resale prices wobble by about 25%, and you'll simulate 100,000 flips.
+  - lines: 5
+    text: |
+      **Three TODOs: the flip in Gram.** `resale_prices` is 100,000 simulated resale prices, made like lesson 0.3's (`standard_normal` is a bell curve centered on 0 with spread 1, and multiplying by 0.25 sets the spread).
+
+      Then: profit is what you receive after the fee minus what you paid; its average; and the share of flips that lose money.
+    hint: |
+      ```python
+      profit_gram = resale_prices * (1 - FEE) - buy_price
+      expected_profit_gram = profit_gram.mean()
+      chance_of_loss_gram = (profit_gram < 0).mean()
+      ```
+  - lines: 8
+    text: |
+      **Two TODOs: the same flip in dollars.** Gram's dollar price moves while you hold the gift. This block uses the data's real history of the Gram/USD rate:
+
+      - `gram_usd_by_day` is one rate per day (`sales.ts.dt.date` turns each timestamp into just its date, and `.first()` keeps each day's first rate).
+      - `.diff(3)` on the log rates is the change over 3 days, and `.dropna()` removes the blank first days that have no 3-day-earlier value.
+      - `gram_usd_change` picks 100,000 of those real 3-day changes at random: one for each simulated flip.
+
+      Your TODOs: dollar profit is (received after fee) × the rate change − paid, then the share below zero.
+    hint: |
+      ```python
+      profit_usd = resale_prices * (1 - FEE) * gram_usd_change - buy_price
+      chance_of_loss_usd = (profit_usd < 0).mean()
+      ```
+  - lines: 2
+    text: |
+      **Print the results.** Does the dollar view lose money more often or less often than the Gram view? The currency adds its own wobble on top of the gift's.

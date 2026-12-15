@@ -47,3 +47,34 @@ solution: |
   print("snapshot / all listings ratio:", round(median_live / median_all_listings, 3))
 debrief: |
   The snapshot sits well above both. Two effects stack: asks run above clearing prices, and the cheap asks have already sold. A model trained on snapshots would overprice everything, and "buy below model price" would then look like a great strategy that's really just buying normal items. On your own data, run this as soon as you have a week of logs.
+walkthrough:
+  - lines: 4
+    text: |
+      **Pick one collection.** The same filter as lesson 0.4, done on both tables: Lantern Cat's listings and Lantern Cat's sales.
+  - lines: 4
+    text: |
+      **Choose a moment to look at the market.** `snapshot_time` is 3 days before the last listing in the data. `pd.Timedelta(days=3)` is pandas' way of writing "3 days", so you can add it to or subtract it from a time.
+
+      `week_listings` keeps listings created in the 7 days up to that moment. Read the condition in two halves joined by `&` (and): listed after "a week before the snapshot", *and* listed at or before the snapshot.
+  - lines: 4
+    text: |
+      **TODO: what's live at the snapshot.** A listing is on the market at `snapshot_time` if both are true:
+
+      1. It was listed at or before `snapshot_time`.
+      2. It hadn't sold yet. That's either "it never sold" (`sold_at` is blank, which pandas calls NaT, "not a time") *or* "it sold after the snapshot".
+
+      `.isna()` is True where the value is blank. Join the two "hadn't sold" options with `|` (or) and put each piece in parentheses, the way the line above does.
+    hint: |
+      ```python
+      live_listings = collection_listings[(collection_listings.listed_at <= snapshot_time) & (collection_listings.sold_at.isna() | (collection_listings.sold_at > snapshot_time))]
+      ```
+  - lines: 4
+    text: |
+      **Three medians.** All listings created that week, the live snapshot (your TODO: the same as the line above it, but on `live_listings`), and actual sales in the same week. The sales line uses the same "within the last 7 days" filter as step 2, on the `ts` column.
+    hint: |
+      ```python
+      median_live = live_listings.list_price_gram.median()
+      ```
+  - lines: 5
+    text: |
+      **Compare.** `if median_live is not None:` waits for your TODO. `round(x, 3)` rounds to 3 decimals. A ratio above 1 means the snapshot looks more expensive than everything that was listed: the cheap listings sold and left. That's the survivorship bias from the Workbench's listing experiment.
